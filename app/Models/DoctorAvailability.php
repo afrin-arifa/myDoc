@@ -22,10 +22,31 @@ class DoctorAvailability extends Model
     use HasUrlKey;
 
     /**
-     * The only supported appointment slot length. The slot_duration_minutes
-     * column is retained for backward compatibility but is not configurable.
+     * Visit length used when a window is created without choosing one.
      */
-    public const SLOT_DURATION_MINUTES = 10;
+    public const DEFAULT_SLOT_DURATION_MINUTES = 10;
+
+    /**
+     * Shortest and longest visit length a doctor may choose for a window.
+     */
+    public const MIN_SLOT_DURATION_MINUTES = 1;
+
+    public const MAX_SLOT_DURATION_MINUTES = 120;
+
+    /**
+     * Visit lengths offered as quick picks on the schedule form; any whole number in the allowed range is accepted.
+     *
+     * @var list<int>
+     */
+    public const SUGGESTED_SLOT_DURATIONS = [5, 10, 15, 20, 30, 45, 60];
+
+    /**
+     * Length in minutes of each appointment slot this window generates.
+     */
+    public function slotDurationMinutes(): int
+    {
+        return (int) ($this->slot_duration_minutes ?: self::DEFAULT_SLOT_DURATION_MINUTES);
+    }
 
     public function doctorProfile(): BelongsTo
     {

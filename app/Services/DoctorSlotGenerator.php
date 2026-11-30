@@ -288,7 +288,6 @@ class DoctorSlotGenerator
         $now = CarbonImmutable::now($timezone);
         $periodStart = $startDate->setTimezone($timezone)->startOfDay();
         $periodEnd = $endDate->setTimezone($timezone)->startOfDay()->addDay();
-        $duration = DoctorAvailability::SLOT_DURATION_MINUTES;
         $profile->availabilities()
             ->with('location')
             ->where('is_active', true)
@@ -301,7 +300,6 @@ class DoctorSlotGenerator
                 $timezone,
                 $weekdays,
                 $now,
-                $duration,
                 $callback,
                 $skipPast
             ): void {
@@ -325,6 +323,8 @@ class DoctorSlotGenerator
                         $date->toDateString().' '.$availability->end_time,
                         $timezone
                     );
+
+                    $duration = $availability->slotDurationMinutes();
 
                     for (
                         $slotStart = $start;

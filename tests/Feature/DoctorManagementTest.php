@@ -129,7 +129,7 @@ class DoctorManagementTest extends TestCase
             'day_of_week' => 0,
             'start_time' => '09:00',
             'end_time' => '10:30',
-            'slot_duration_minutes' => 60,
+            'slot_duration_minutes' => 10,
             'is_active' => true,
         ]);
 
@@ -179,7 +179,7 @@ class DoctorManagementTest extends TestCase
         $this->travelBack();
     }
 
-    public function test_new_availability_is_normalized_to_ten_minute_slots(): void
+    public function test_new_availability_stores_the_chosen_visit_length(): void
     {
         $doctor = User::factory()->create(['role' => 'doctor']);
         $profile = DoctorProfile::create([
@@ -199,7 +199,7 @@ class DoctorManagementTest extends TestCase
             ])
             ->assertRedirect();
 
-        $this->assertSame(10, $profile->availabilities()->firstOrFail()->slot_duration_minutes);
+        $this->assertSame(30, $profile->availabilities()->firstOrFail()->slot_duration_minutes);
     }
 
     public function test_doctor_can_create_a_manual_appointment_for_a_registered_patient(): void

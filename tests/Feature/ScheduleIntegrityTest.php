@@ -510,7 +510,7 @@ class ScheduleIntegrityTest extends TestCase
             'day_of_week' => $dayOfWeek,
             'start_time' => $start,
             'end_time' => $end,
-            'slot_duration_minutes' => DoctorAvailability::SLOT_DURATION_MINUTES,
+            'slot_duration_minutes' => DoctorAvailability::DEFAULT_SLOT_DURATION_MINUTES,
             'is_active' => $isActive,
         ]);
     }
@@ -519,7 +519,7 @@ class ScheduleIntegrityTest extends TestCase
     {
         $start = CarbonImmutable::parse($startsAt, config('app.timezone'));
 
-        return AppointmentSlot::create(['doctor_profile_id' => $profile->id, 'starts_at' => $start, 'ends_at' => $start->addMinutes(DoctorAvailability::SLOT_DURATION_MINUTES), 'status' => $status]);
+        return AppointmentSlot::create(['doctor_profile_id' => $profile->id, 'starts_at' => $start, 'ends_at' => $start->addMinutes(DoctorAvailability::DEFAULT_SLOT_DURATION_MINUTES), 'status' => $status]);
     }
 
     private function appointment(DoctorProfile $profile, string $startsAt, string $status): Appointment

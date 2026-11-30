@@ -28,6 +28,8 @@ class UpdateDoctorAvailabilityRequest extends FormRequest
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'is_active' => ['sometimes', 'boolean'],
+            // Visit length in whole minutes. Left out, a new window uses the default and an edited one keeps its own.
+            'slot_duration_minutes' => ['sometimes', 'integer', 'between:'.DoctorAvailability::MIN_SLOT_DURATION_MINUTES.','.DoctorAvailability::MAX_SLOT_DURATION_MINUTES],
             // Must be one of the doctor's active locations; DoctorAvailabilityService checks it under the schedule lock.
             'doctor_location_id' => ['sometimes', 'integer'],
         ];
@@ -54,6 +56,24 @@ class UpdateDoctorAvailabilityRequest extends FormRequest
 
                 if ($overlaps) {
                     $validator->errors()->add('start_time', 'This availability overlaps an existing schedule.');
+
+                    return;
+                }
+
+                $duration = $this->has('slot_duration_minutes') ? $this->integer('slot_duration_minutes') : $availability->slotDurationMinutes();
+                $changesLength = $duration !== $availability->slotDurationMinutes()
+                    || DoctorAvailability::minuteOfDay((string) $this->input('start_time')) !== DoctorAvailability::minuteOfDay((string) $availability->start_time)
+                    || DoctorAvailability::minuteOfDay((string) $this->input('end_time')) !== DoctorAvailability::minuteOfDay((string) $availability->end_time);
+
+                // Saving a window unchanged (e.g. switching it on or off) never fails on this check.
+                if (! $changesLength) {
+                    return;
+                }
+
+                $windowMinutes = DoctorAvailability::minuteOfDay((string) $this->input('end_time')) - DoctorAvailability::minuteOfDay((string) $this->input('start_time'));
+
+                if ($windowMinutes < $duration) {
+                    $validator->errors()->add('slot_duration_minutes', "These hours are shorter than one {$duration}-minute visit. Choose a shorter visit length or longer hours.");
                 }
             },
         ];

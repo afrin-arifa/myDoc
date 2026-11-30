@@ -34,7 +34,7 @@ class DoctorAvailabilityService
      *
      * @var list<string>
      */
-    private const AUDITED_FIELDS = ['day_of_week', 'start_time', 'end_time', 'is_active', 'doctor_location_id'];
+    private const AUDITED_FIELDS = ['day_of_week', 'start_time', 'end_time', 'slot_duration_minutes', 'is_active', 'doctor_location_id'];
 
     /**
      * Shown when a window would overlap another window of the same doctor on the same weekday.
@@ -49,7 +49,7 @@ class DoctorAvailabilityService
     ) {}
 
     /**
-     * @param  array{day_of_week: int|string, start_time: string, end_time: string, doctor_location_id: int|string}  $attributes
+     * @param  array{day_of_week: int|string, start_time: string, end_time: string, doctor_location_id: int|string, slot_duration_minutes?: int|string}  $attributes
      */
     public function create(User $actor, DoctorProfile $doctorProfile, array $attributes, bool $isActive): DoctorAvailability
     {
@@ -63,7 +63,7 @@ class DoctorAvailabilityService
             $availability = $doctorProfile->availabilities()->create([
                 ...$attributes,
                 'doctor_location_id' => $location->id,
-                'slot_duration_minutes' => DoctorAvailability::SLOT_DURATION_MINUTES,
+                'slot_duration_minutes' => (int) ($attributes['slot_duration_minutes'] ?? DoctorAvailability::DEFAULT_SLOT_DURATION_MINUTES),
                 'is_active' => $isActive,
             ]);
 
@@ -75,9 +75,10 @@ class DoctorAvailabilityService
 
     /**
      * Returns the number of future open slots closed because the old window no longer covers them. Without a
-     * doctor_location_id the window keeps its current location.
+     * doctor_location_id the window keeps its current location, and without a slot_duration_minutes its visit length.
+     * A new visit length only applies to slots generated afterwards; existing slots and bookings keep their times.
      *
-     * @param  array{day_of_week: int|string, start_time: string, end_time: string, doctor_location_id?: int|string}  $attributes
+     * @param  array{day_of_week: int|string, start_time: string, end_time: string, doctor_location_id?: int|string, slot_duration_minutes?: int|string}  $attributes
      */
     public function update(User $actor, DoctorAvailability $availability, array $attributes, bool $isActive, ?DoctorProfile $doctorProfile = null): int
     {
@@ -95,7 +96,7 @@ class DoctorAvailabilityService
 
             $locked->update([
                 ...$attributes,
-                'slot_duration_minutes' => DoctorAvailability::SLOT_DURATION_MINUTES,
+                'slot_duration_minutes' => (int) ($attributes['slot_duration_minutes'] ?? $locked->slotDurationMinutes()),
                 'is_active' => $isActive,
             ]);
 
@@ -165,7 +166,7 @@ class DoctorAvailabilityService
     }
 
     /**
-     * @param  array{day_of_week: int, start_time: string, end_time: string, is_active: bool, doctor_location_id: int|null}  $previousWindow
+     * @param  array{day_of_week: int, start_time: string, end_time: string, slot_duration_minutes: int, is_active: bool, doctor_location_id: int|null}  $previousWindow
      * @return array{removed: list<int>, blocked: list<int>}
      */
     private function closeUncoveredSlots(DoctorProfile $doctorProfile, array $previousWindow): array
@@ -192,7 +193,7 @@ class DoctorAvailabilityService
     }
 
     /**
-     * @return array{day_of_week: int, start_time: string, end_time: string, is_active: bool, doctor_location_id: int|null}
+     * @return array{day_of_week: int, start_time: string, end_time: string, slot_duration_minutes: int, is_active: bool, doctor_location_id: int|null}
      */
     private function snapshot(DoctorAvailability $availability): array
     {
@@ -200,6 +201,7 @@ class DoctorAvailabilityService
             'day_of_week' => (int) $availability->day_of_week,
             'start_time' => substr((string) $availability->start_time, 0, 5),
             'end_time' => substr((string) $availability->end_time, 0, 5),
+            'slot_duration_minutes' => $availability->slotDurationMinutes(),
             'is_active' => (bool) $availability->is_active,
             'doctor_location_id' => $availability->doctor_location_id === null ? null : (int) $availability->doctor_location_id,
         ];
