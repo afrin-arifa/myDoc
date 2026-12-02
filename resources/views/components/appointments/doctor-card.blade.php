@@ -53,10 +53,10 @@
                 <i class="fa-regular fa-eye" aria-hidden="true"></i>
             </a>
 
-            <x-ui.status-badge :status="$appointment->status" />
+            <x-ui.status-badge :status="$appointment->displayStatus()" />
         </div>
 
-        @if ($appointment->status === 'booked')
+        @if ($appointment->isAwaitingApproval())
             <div class="d-flex flex-wrap gap-2 mt-3">
                 <form
                     method="POST"

@@ -303,7 +303,7 @@
                                         <div class="doctor-day-appointment">
                                             <strong>{{ $appointment->slot->starts_at->format('g:i A') }}</strong>
                                             <span>{{ $appointment->patient->name }}</span>
-                                            <x-ui.status-badge :status="$appointment->status" />
+                                            <x-ui.status-badge :status="$appointment->displayStatus()" />
                                         </div>
                                     @empty
                                         <p class="text-secondary small mb-0">No appointments for this day.</p>

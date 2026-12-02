@@ -63,7 +63,7 @@
                                         <td class="text-nowrap">{{ $appointment->slot->starts_at->format('M j, Y g:i A') }}</td>
                                         <td>{{ $appointment->slot->doctorProfile->user->name }}</td>
                                         <td>{{ $appointment->patient->name }}</td>
-                                        <td><x-ui.status-badge :status="$appointment->status" /></td>
+                                        <td><x-ui.status-badge :status="$appointment->displayStatus()" /></td>
                                         <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ route('assistant.workspace.appointments.show', [$appointment->slot->doctorProfile, $appointment]) }}">View</a></td>
                                     </tr>
                                 @endforeach

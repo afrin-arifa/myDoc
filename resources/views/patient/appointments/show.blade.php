@@ -37,7 +37,7 @@
                 </div>
             </div>
             <div @class(['appointment-detail__when', 'is-today' => $slot->starts_at->isToday()])>
-                <x-ui.status-badge :status="$appointment->status" />
+                <x-ui.status-badge :status="$appointment->displayStatus()" />
                 <span class="appointment-detail__date"><i class="fa-regular fa-calendar" aria-hidden="true"></i>{{ $slot->starts_at->format('D, M j, Y') }}</span>
                 <span class="appointment-detail__time"><i class="fa-regular fa-clock" aria-hidden="true"></i>{{ $slot->starts_at->format('g:i A') }} – {{ $slot->ends_at->format('g:i A') }}<span class="appointment-detail__relative">{{ $when }}</span></span>
             </div>

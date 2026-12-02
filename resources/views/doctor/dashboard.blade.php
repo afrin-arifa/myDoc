@@ -43,7 +43,7 @@
                                 </div>
                                 @forelse ($todaySlots as $slot)
                                     @php($appointment = $slot->appointments->first())
-                                    @php($status = $appointment?->status ?? ($slot->status === 'available' ? 'available' : $slot->status))
+                                    @php($status = $appointment?->displayStatus() ?? ($slot->status === 'available' ? 'available' : $slot->status))
                                     <div class="doctor-schedule-row">
                                         <div class="doctor-schedule-row__time">
                                             <strong>{{ $slot->starts_at->format('g:i') }}</strong>
@@ -116,7 +116,7 @@
                                             <td><div class="d-flex align-items-center gap-2"><x-ui.avatar :name="$appointment->patient->name" :src="$appointment->patient->photoUrl()" size="sm" /><strong>{{ $appointment->patient->name }}</strong></div></td>
                                             <td>{{ $appointment->slot->starts_at->format('M j, Y · g:i A') }}</td>
                                             <td>{{ ucfirst($appointment->consultation_type) }}</td>
-                                            <td><x-ui.status-badge :status="$appointment->status" /></td>
+                                            <td><x-ui.status-badge :status="$appointment->displayStatus()" /></td>
                                             <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ route('doctor.appointments.show', $appointment) }}">View details</a></td>
                                         </tr>
                                     @empty

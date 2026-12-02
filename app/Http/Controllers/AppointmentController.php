@@ -80,9 +80,9 @@ class AppointmentController extends Controller
                     ->selectRaw(
                         "count(*) as total,
                         sum(case when appointments.status in (?, ?) and appointment_slots.starts_at > ? then 1 else 0 end) as upcoming,
-                        sum(case when appointments.status = 'booked' then 1 else 0 end) as booked,
+                        sum(case when appointments.status = 'booked' and appointment_slots.starts_at > ? then 1 else 0 end) as booked,
                         sum(case when appointments.status = 'confirmed' then 1 else 0 end) as confirmed",
-                        [...Appointment::ACTIVE_STATUSES, now()]
+                        [...Appointment::ACTIVE_STATUSES, now(), now()]
                     )
                     ->toBase()
                     ->first()),

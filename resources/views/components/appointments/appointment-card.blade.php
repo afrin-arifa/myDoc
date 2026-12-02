@@ -30,7 +30,7 @@
                     @endif
                 </div>
             </div>
-            <x-ui.status-badge :status="$appointment->status" />
+            <x-ui.status-badge :status="$appointment->displayStatus()" />
         </div>
 
         <ul class="appointment-card__meta">

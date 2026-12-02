@@ -158,6 +158,36 @@ class BookingIntegrityTest extends TestCase
         $this->assertSame('expired', $due->fresh()->status, 'An expired request cannot be confirmed afterwards.');
     }
 
+    public function test_a_started_request_is_shown_as_expired_and_not_counted_before_the_expiry_job_runs(): void
+    {
+        $started = $this->appointment($this->doctorA, '2026-11-19 15:00', 'booked');
+        $waiting = $this->appointment($this->doctorA, '2026-11-21 10:00', 'booked');
+
+        $this->assertSame([false, true], [$started->isAwaitingApproval(), $waiting->isAwaitingApproval()]);
+        $this->assertSame(['expired', 'booked'], [$started->displayStatus(), $waiting->displayStatus()]);
+        $this->assertSame([$waiting->id], Appointment::query()->awaitingApproval()->pluck('id')->all());
+
+        $doctor = $this->doctorA->user;
+        $this->actingAs($doctor)->get(route('doctor.appointments.index', ['tab' => 'all']))
+            ->assertOk()
+            ->assertSee(route('doctor.appointments.confirm', $waiting), false)
+            ->assertDontSee(route('doctor.appointments.confirm', $started), false)
+            ->assertDontSee(route('doctor.appointments.reject', $started), false)
+            ->assertSee('1<span class="visually-hidden"> pending approval</span>', false);
+
+        $this->actingAs($doctor)->get(route('doctor.appointments.index', ['tab' => 'all', 'status' => 'expired']))
+            ->assertOk()
+            ->assertSee(route('doctor.appointments.show', $started), false)
+            ->assertDontSee(route('doctor.appointments.show', $waiting), false);
+
+        $this->actingAs($doctor)->get(route('doctor.appointments.show', $started))
+            ->assertOk()
+            ->assertSee('data-request-expiring', false)
+            ->assertDontSee(route('doctor.appointments.confirm', $started), false);
+
+        $this->assertSame('booked', $started->fresh()->status, 'Only the expiry job changes the stored status.');
+    }
+
     public function test_expiry_is_idempotent(): void
     {
         Event::fake([AppointmentSlotReleased::class]);

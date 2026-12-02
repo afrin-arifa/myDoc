@@ -34,7 +34,7 @@ class DoctorProfileController extends Controller
             : collect();
         $pendingAppointments = $profile
             ? Appointment::query()
-                ->where('appointments.status', 'booked')
+                ->awaitingApproval()
                 ->whereHas('slot', fn ($query) => $query->where('doctor_profile_id', $profile->id))
                 ->with(['slot', 'patient:id,name,photo_path'])
                 ->orderBy('appointment_slots.starts_at')
@@ -109,15 +109,16 @@ class DoctorProfileController extends Controller
     private function appointmentCounts(int $profileId): array
     {
         $closed = implode(', ', array_fill(0, count(Appointment::CLOSED_STATUSES), '?'));
+        $now = now();
         $counts = Appointment::query()
             ->join('appointment_slots', 'appointment_slots.id', '=', 'appointments.appointment_slot_id')
             ->where('appointment_slots.doctor_profile_id', $profileId)
             ->selectRaw(
                 "count(distinct appointments.appointment_slot_id) as total,
-                count(distinct case when appointments.status = 'booked' then appointments.appointment_slot_id end) as booked,
+                count(distinct case when appointments.status = 'booked' and appointment_slots.starts_at > ? then appointments.appointment_slot_id end) as booked,
                 count(distinct case when appointments.status = 'confirmed' then appointments.appointment_slot_id end) as confirmed,
                 count(distinct case when appointments.status in ({$closed}) then appointments.appointment_slot_id end) as cancelled",
-                Appointment::CLOSED_STATUSES
+                [$now, ...Appointment::CLOSED_STATUSES]
             )
             ->toBase()
             ->first();

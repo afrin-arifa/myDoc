@@ -50,7 +50,7 @@
                             </div>
                             <x-appointments.consultation-type :type="$appointment->consultation_type" />
                             <div class="mt-2">
-                                <x-ui.status-badge :status="$appointment->status" />
+                                <x-ui.status-badge :status="$appointment->displayStatus()" />
                             </div>
                             <a class="btn btn-sm btn-outline-primary d-block mt-3" href="{{ route('patient.appointments.show', $appointment) }}">View details</a>
                         </div>

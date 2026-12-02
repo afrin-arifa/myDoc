@@ -115,13 +115,13 @@ class DoctorScheduleController extends Controller
                     'appointment_id' => $appointment->id,
                     'patient_name' => $appointment->patient?->name,
                     'consultation_type' => $appointment->consultation_type,
-                    'appointment_status' => $appointment->status,
-                    'filter_status' => match ($appointment->status) {
+                    'appointment_status' => $appointment->displayStatus(),
+                    'filter_status' => match ($appointment->displayStatus()) {
                         'completed' => 'confirmed',
                         'cancelled', 'rejected', Appointment::STATUS_EXPIRED => 'cancelled',
                         default => $appointment->status,
                     },
-                    'can_confirm' => $appointment->status === 'booked',
+                    'can_confirm' => $appointment->isAwaitingApproval(),
                     'can_start' => $appointment->status === 'confirmed',
                 ])->all();
             }
@@ -153,7 +153,7 @@ class DoctorScheduleController extends Controller
             'total slots' => $selectedSlots->count(),
             'appointments' => $selectedAppointments->count(),
             'confirmed' => $selectedAppointments->where('status', 'confirmed')->count(),
-            'pending' => $selectedAppointments->where('status', 'booked')->count(),
+            'pending' => $selectedAppointments->filter(fn (Appointment $appointment): bool => $appointment->isAwaitingApproval())->count(),
             'cancelled' => $selectedAppointments->whereIn('status', Appointment::CLOSED_STATUSES)->count(),
             // Only times still to come can be booked or unblocked.
             'available' => $selectedSlots->filter(fn (AppointmentSlot $slot): bool => $slot->status === 'available' && $slot->starts_at->isFuture())->count(),

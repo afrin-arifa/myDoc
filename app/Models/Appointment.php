@@ -109,6 +109,24 @@ class Appointment extends Model
     }
 
     /**
+     * Whether this is a pending request the doctor can still approve: "booked" and its slot has not started.
+     * DoctorAppointmentService refuses to confirm a started request under a lock, so screens use this to match.
+     */
+    public function isAwaitingApproval(): bool
+    {
+        return $this->status === 'booked' && $this->slot !== null && $this->slot->starts_at->isFuture();
+    }
+
+    /**
+     * The status to show. A pending request whose slot has started is shown as expired, because
+     * PendingAppointmentExpiry will expire it on its next scheduled run; the stored status is unchanged.
+     */
+    public function displayStatus(): string
+    {
+        return $this->status === 'booked' && ! $this->isAwaitingApproval() ? self::STATUS_EXPIRED : $this->status;
+    }
+
+    /**
      * Whether the patient can still cancel this appointment online: it is booked or confirmed and the deadline has
      * not passed. AppointmentBookingService applies the same rule under a lock.
      */
@@ -206,6 +224,17 @@ class Appointment extends Model
     public static function referenceFor(int $appointmentId): string
     {
         return 'APT-'.str_pad((string) $appointmentId, 6, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Pending requests the doctor can still approve: "booked" with a slot that has not started.
+     *
+     * @param  Builder<Appointment>  $query
+     */
+    public function scopeAwaitingApproval(Builder $query): void
+    {
+        $query->where('appointments.status', 'booked')
+            ->whereHas('slot', fn (Builder $slots) => $slots->where('starts_at', '>', now()));
     }
 
     /**

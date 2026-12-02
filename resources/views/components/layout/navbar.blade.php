@@ -83,7 +83,7 @@
 
     $navProfile = $workspaceDoctor ?? ($role === 'doctor' ? $user->doctorProfile : null);
     $pendingCount = $navProfile
-        ? App\Models\Appointment::query()->where('status', 'booked')->whereHas('slot', fn ($query) => $query->where('doctor_profile_id', $navProfile->id))->count()
+        ? App\Models\Appointment::query()->awaitingApproval()->whereHas('slot', fn ($query) => $query->where('doctor_profile_id', $navProfile->id))->count()
         : 0;
     // Unread notices: a patient's from their doctors; staff's new announcements from colleagues for this doctor.
     $unreadNotices = match (true) {

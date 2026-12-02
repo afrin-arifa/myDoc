@@ -36,7 +36,7 @@ class AssistantDashboardController extends Controller
                 'pending' => $doctors->sum('pending_count'),
                 'upcoming' => $doctors->sum('upcoming_count'),
             ],
-            'pending' => $this->nextAppointments($appointments()->where('appointments.status', 'booked')->upcoming()),
+            'pending' => $this->nextAppointments($appointments()->awaitingApproval()),
             'assistant' => $request->user(),
             // The doctors are already loaded, so each notice reuses its doctor instead of querying it again.
             'teamNotices' => DoctorAnnouncement::query()
@@ -87,7 +87,7 @@ class AssistantDashboardController extends Controller
             ->whereKey($this->access->actingProfileIds($request->user()))
             ->with(['user:id,name,email', 'specialties:id,name'])
             ->withCount([
-                'appointments as pending_count' => fn (Builder $appointments) => $appointments->where('appointments.status', 'booked'),
+                'appointments as pending_count' => fn (Builder $appointments) => $appointments->awaitingApproval(),
                 'appointments as upcoming_count' => fn (Builder $appointments) => $appointments->upcoming(),
             ])
             ->get()

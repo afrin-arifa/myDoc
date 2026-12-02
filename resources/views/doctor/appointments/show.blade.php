@@ -6,7 +6,7 @@
     @php
         $slot = $appointment->slot;
         $patient = $appointment->patient;
-        $isOpen = in_array($appointment->status, ['booked', 'confirmed'], true);
+        $isOpen = $appointment->status === 'confirmed' || $appointment->isAwaitingApproval();
         $canCancel = $isOpen && $workspace->routeAvailable('doctor.appointments.cancel') && auth()->user()->can('cancel', $appointment);
         $canComplete = $appointment->status === 'confirmed' && $workspace->routeAvailable('doctor.appointments.complete');
         $when = match (true) {
@@ -39,7 +39,7 @@
                 </div>
             </div>
             <div @class(['appointment-detail__when', 'is-today' => $slot->starts_at->isToday()])>
-                <x-ui.status-badge :status="$appointment->status" />
+                <x-ui.status-badge :status="$appointment->displayStatus()" />
                 <span class="appointment-detail__date"><i class="fa-regular fa-calendar" aria-hidden="true"></i>{{ $slot->starts_at->format('D, M j, Y') }}</span>
                 <span class="appointment-detail__time"><i class="fa-regular fa-clock" aria-hidden="true"></i>{{ $slot->starts_at->format('g:i A') }} – {{ $slot->ends_at->format('g:i A') }}<span class="appointment-detail__relative">{{ $when }}</span></span>
             </div>
@@ -70,6 +70,9 @@
             @elseif ($appointment->status === 'confirmed')
                 <p><strong>Online visit:</strong> No voice/video provider is configured yet.</p>
             @endif
+            @if ($appointment->status === 'booked' && ! $appointment->isAwaitingApproval())
+                <p class="text-secondary" data-request-expiring><strong>Not approved in time:</strong> this request's time has started, so it can no longer be approved and will be marked as expired automatically.</p>
+            @endif
             <x-appointments.follow-up-links :appointment="$appointment" audience="staff" />
             @if ($appointment->cancelled_at)
                 <p><strong>Cancelled:</strong> {{ $appointment->cancelled_at->format('D, M j, Y g:i A') }}</p>
@@ -85,7 +88,7 @@
         @if ($isOpen || $canBookFollowUp || ($canStart && $workspace->routeAvailable('doctor.appointments.start')))
             <div class="appointment-detail__actions">
                 <div class="appointment-detail__action-group">
-                    @if ($appointment->status === 'booked')
+                    @if ($appointment->isAwaitingApproval())
                         <form method="POST" action="{{ $workspace->url('doctor.appointments.confirm', $appointment) }}">
                             @csrf
                             <button class="btn btn-primary" type="submit"><i class="fa-solid fa-check me-1" aria-hidden="true"></i>Confirm</button>
@@ -116,9 +119,9 @@
                         <a class="btn btn-outline-primary" href="{{ $workspace->url('doctor.appointments.create', ['follow_up' => $appointment->getRouteKey()]) }}"><i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i>Book follow-up</a>
                     @endif
                 </div>
-                @if ($appointment->status === 'booked' || $canCancel)
+                @if ($appointment->isAwaitingApproval() || $canCancel)
                     <div class="appointment-detail__action-group">
-                        @if ($appointment->status === 'booked')
+                        @if ($appointment->isAwaitingApproval())
                             <form method="POST" action="{{ $workspace->url('doctor.appointments.reject', $appointment) }}">
                                 @csrf
                                 <button class="btn btn-outline-danger" type="submit">Reject</button>

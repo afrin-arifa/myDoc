@@ -74,7 +74,15 @@ class DoctorAppointmentController extends Controller
                 ->whereHas('slot', fn ($slots) => $slots->where('starts_at', '>=', now())))
             ->when(($validated['tab'] ?? null) === 'cancelled', fn ($query) => $query->whereIn('appointments.status', Appointment::CLOSED_STATUSES))
             ->when(($validated['tab'] ?? null) === 'completed', fn ($query) => $query->where('appointments.status', 'completed'))
-            ->when(isset($validated['status']), fn ($query) => $query->where('appointments.status', $validated['status']))
+            ->when(isset($validated['status']), fn ($query) => match ($validated['status']) {
+                // A pending request whose time has started is shown as expired until the expiry job runs.
+                'booked' => $query->awaitingApproval(),
+                Appointment::STATUS_EXPIRED => $query->where(fn ($expired) => $expired
+                    ->where('appointments.status', Appointment::STATUS_EXPIRED)
+                    ->orWhere(fn ($started) => $started->where('appointments.status', 'booked')
+                        ->whereHas('slot', fn ($slots) => $slots->where('starts_at', '<=', now())))),
+                default => $query->where('appointments.status', $validated['status']),
+            })
             ->when($validated['search'] ?? null, fn ($query, $search) => $query->whereHas('patient', fn ($patient) => $patient
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")))
@@ -94,7 +102,7 @@ class DoctorAppointmentController extends Controller
             ->modelKeys();
 
         $pendingCount = Appointment::query()
-            ->where('appointments.status', 'booked')
+            ->awaitingApproval()
             ->whereHas('slot', fn ($query) => $query->where('doctor_profile_id', $profileId))
             ->count();
 
