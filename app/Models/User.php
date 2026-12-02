@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 
 #[Fillable(['name', 'email', 'password', 'phone', 'address', 'sms_notifications_enabled'])]
 #[Hidden(['password', 'remember_token', 'photo_path'])]
@@ -24,6 +25,19 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasUrlKey, Notifiable;
+
+    /**
+     * Any password change (profile, first sign-in, an administrator, or a reset) deletes the account's unused reset
+     * link, so a link sent earlier cannot be used to take the account back afterwards.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (User $user): void {
+            if ($user->wasChanged('password') && $user->email !== null) {
+                Password::broker()->deleteToken($user);
+            }
+        });
+    }
 
     /**
      * Stored value of the Doctor Assistant role. The role column is never mass assignable.

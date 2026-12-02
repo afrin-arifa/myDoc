@@ -8,18 +8,21 @@ use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
-use Illuminate\View\View;
 
 class NewPasswordController extends Controller
 {
-    public function create(Request $request, string $token): View
+    /**
+     * The page carries the reset token, so the browser must not keep a copy of it.
+     */
+    public function create(Request $request, string $token): Response
     {
-        return view('auth.reset-password', [
+        return response()->view('auth.reset-password', [
             'token' => $token,
             'email' => $request->string('email')->toString(),
-        ]);
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     /**

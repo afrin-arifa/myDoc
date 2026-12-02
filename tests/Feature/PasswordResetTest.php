@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Models\User;
 use App\Notifications\Account\ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -174,6 +177,44 @@ class PasswordResetTest extends TestCase
                 && array_keys($context) === ['exception']
                 && ! str_contains(json_encode($context), 'token');
         })->once();
+    }
+
+    public function test_the_reset_email_is_sent_only_after_the_response_so_timing_does_not_reveal_accounts(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create(['role' => 'patient']);
+        $deferred = app(DeferredCallbackCollection::class);
+
+        $response = app(PasswordResetLinkController::class)->store(Request::create('/forgot-password', 'POST', ['email' => $user->email]));
+
+        $this->assertSame(302, $response->getStatusCode());
+        Notification::assertNothingSent();
+        $this->assertCount(1, $deferred, 'The email waits until the response has been sent.');
+
+        $deferred->invoke();
+
+        Notification::assertSentTo($user, ResetPasswordNotification::class);
+    }
+
+    public function test_the_reset_page_is_not_cached_by_the_browser(): void
+    {
+        $this->get(route('password.reset', ['token' => 'some-token', 'email' => 'someone@example.com']))
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private');
+    }
+
+    public function test_any_later_password_change_cancels_an_unused_reset_link(): void
+    {
+        $user = User::factory()->create(['role' => 'patient', 'password' => 'OldPassword1']);
+        $this->post(route('password.email'), ['email' => $user->email]);
+        $token = $this->tokenFrom($this->lastEmail()->getTextBody());
+        $this->assertDatabaseCount('password_reset_tokens', 1);
+
+        $user->update(['password' => 'ChangedInProfile1']);
+
+        $this->assertDatabaseCount('password_reset_tokens', 0);
+        $this->post(route('password.update'), $this->resetPayload($token, $user->email, 'Attacker12345'))->assertSessionHasErrors('email');
+        $this->assertTrue(Hash::check('ChangedInProfile1', $user->fresh()->password));
     }
 
     public function test_logged_in_users_are_redirected_away_from_reset_pages(): void

@@ -33,7 +33,8 @@ class PatientRegistrationTest extends TestCase
         $this->assertDatabaseHas('doctor_workspace_events', ['doctor_profile_id' => $profile->id, 'actor_id' => $doctor->id, 'action' => 'patient_registered']);
 
         // Shown on the next page only, then gone; the patient is in this doctor's list and patient search.
-        $this->followRedirects($response)->assertSee($credentials['password'])->assertSee('nadia@example.com');
+        $this->followRedirects($response)->assertSee($credentials['password'])->assertSee('nadia@example.com')
+            ->assertHeader('Cache-Control', 'no-store, private');
         $this->get(route('doctor.patients.index'))->assertDontSee($credentials['password'])->assertSee('Nadia Islam')->assertSee('Awaiting first sign-in');
         $this->getJson(route('doctor.patients.search', ['search' => 'Nadia']))->assertJsonPath('data.0.name', 'Nadia Islam');
 

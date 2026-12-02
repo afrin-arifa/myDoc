@@ -13,6 +13,7 @@ use App\Services\PatientRegistrationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class DoctorPatientController extends Controller
@@ -23,7 +24,11 @@ class DoctorPatientController extends Controller
      * The signed-in doctor's own patients: every patient with at least one appointment with this doctor, listed
      * once. Counts and dates are scoped to this doctor, so nothing about other doctors' care is revealed.
      */
-    public function index(Request $request, DoctorWorkspace $workspace): View
+    /**
+     * Patients of the doctor. Right after staff create an account or a new one-time password, this page shows it
+     * once, so that response is never kept in the browser cache (for example on a shared clinic computer).
+     */
+    public function index(Request $request, DoctorWorkspace $workspace): Response
     {
         $profile = $workspace->forRequest($request, DoctorAccess::VIEW_PATIENTS)?->load(['user', 'specialties']);
         abort_unless($profile, 403);
@@ -63,13 +68,17 @@ class DoctorPatientController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('doctor.patients.index', [
+        $response = response()->view('doctor.patients.index', [
             'profile' => $profile,
             'patients' => $patients,
             'search' => $search,
             'canRegister' => $workspace->routeAvailable('doctor.patients.store')
                 && $this->access->allows($request->user(), DoctorAccess::REGISTER_PATIENTS),
         ]);
+
+        return $request->session()->has('issuedCredentials')
+            ? $response->header('Cache-Control', 'no-store, private')
+            : $response;
     }
 
     public function create(Request $request, DoctorWorkspace $workspace): View
