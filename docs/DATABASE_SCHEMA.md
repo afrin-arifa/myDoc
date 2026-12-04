@@ -1,7 +1,7 @@
 # Database Schema
 
-MySQL 8, database `mydoc`. Generated from the live schema (45 migration files: 3 Laravel base + 42 app, last:
-`2026_11_30_142141_normalize_doctor_availability_slot_durations`). Every table has `id BIGINT UNSIGNED` primary
+MySQL 8, database `mydoc`. Generated from the live schema (47 migration files: 3 Laravel base + 44 app, last:
+`2026_12_05_005253_create_prescription_pads_table`). Every table has `id BIGINT UNSIGNED` primary
 key unless noted. `created_at` / `updated_at` are Laravel timestamps.
 
 **Rules for changing the schema**
@@ -40,6 +40,7 @@ erDiagram
     doctor_profiles ||--o{ waitlist_entries : has
     waitlist_entries ||--o{ waitlist_offers : gets
     appointment_slots ||--o{ waitlist_offers : held
+    doctor_profiles ||--o| prescription_pads : prints
     doctor_profiles ||--o{ doctor_announcements : posts
     doctor_announcements ||--o{ doctor_announcement_dismissals : dismissed
     doctor_profiles ||--o{ doctor_workspace_events : audit
@@ -61,6 +62,7 @@ All people: patients, doctors, assistants and admins.
 | address | text NULL | |
 | photo_path | varchar(255) NULL | Private disk path (patients, admins, assistants) |
 | role | enum `patient`,`doctor`,`admin`,`assistant`, default `patient`, **IX** | Set only by server code, never from input |
+| patient_number | varchar(16) NULL, **UQ** | Patients only, e.g. `P-10458` (`id + 10000`). Assigned once when the account is saved (`User::booted()`), never changed |
 | is_walk_in | bool, default 0 | Staff-created record with no email and unknown password |
 | registered_by_doctor_profile_id | FK → doctor_profiles (set null), NULL | Practice that created the account at the clinic |
 | registered_by | FK → users (set null), NULL | Staff user who created it |
@@ -143,6 +145,24 @@ One per doctor user.
 | calendar_id | varchar, default `primary` | |
 | is_connected | bool, default 1 | 0 = "Reconnection needed" |
 | last_synced_at | timestamp NULL | |
+
+### `prescription_pads`
+One per doctor: the letterhead around every printed prescription.
+
+| Column | Type | Notes |
+|---|---|---|
+| doctor_profile_id | FK (cascade) **UQ** | |
+| print_mode | varchar(16), default `letterhead` | `letterhead` (myDoc prints the header) or `preprinted` (body only, onto the doctor's own pad) |
+| paper_size | varchar(8), default `a4` | `a4`, `a5`, `letter` |
+| header_left | text NULL | English block, one item per line; first line printed large. Required for `letterhead` |
+| header_right | text NULL | Bangla block, same format |
+| footer_note | varchar(200) NULL | Letterhead mode only |
+| logo_path / signature_path | varchar NULL | Private disk `prescription-pads/`; embedded as data URIs, never served by URL |
+| margin_top_mm / margin_bottom_mm | tinyint, default 45 / 25 | Pre-printed mode only (0–120) |
+| margin_left_mm / margin_right_mm | tinyint, default 15 / 15 | Pre-printed mode only (0–60) |
+
+A doctor without a row uses `PrescriptionPad::defaultFor()`: a letterhead built from their name, qualifications,
+title and licence number.
 
 ### `doctor_announcements`
 | Column | Type | Notes |

@@ -10,7 +10,8 @@ Contents: [Accounts](#1-accounts) · [Doctor onboarding](#2-doctor-onboarding) �
 [Appointment lifecycle](#9-appointment-lifecycle) · [Cancellation](#10-cancellation) ·
 [Follow-ups](#11-follow-up-appointments) · [Fees](#12-consultation-fees) · [Waiting list](#13-waiting-list) ·
 [Medical records](#14-medical-records) · [Announcements](#15-announcements-notices) · [Photos](#16-photos) ·
-[Audit log](#17-workspace-audit-log) · [Data isolation](#18-doctor-data-isolation)
+[Audit log](#17-workspace-audit-log) · [Data isolation](#18-doctor-data-isolation) ·
+[Patient numbers](#19-patient-numbers) · [Prescription pad](#20-prescription-pad)
 
 ---
 
@@ -267,3 +268,35 @@ There is no admin viewer yet.
 - The patient list (`/doctor/patients`) includes only patients with at least one appointment with that doctor (or
   registered by that doctor); counts and last-visit dates are per doctor.
 - Admins have platform-wide read access but never act inside a workspace.
+
+## 19. Patient numbers
+
+- Every patient (self-registered, staff-created or walk-in) has a stored `users.patient_number`, e.g. `P-10458`
+  (`User::patientNumberFor()` = `id + 10000`). It is assigned once, when the account is first saved, and never
+  changes, because it is printed on paper. Existing patients were numbered by the migration. Staff have none.
+- Shown on the patient's *My profile* and on the staff patient list. Staff can search the patient list by it;
+  `User::normalizePatientNumber()` accepts `P-10458`, `p10458`, `10458`. Search stays within the doctor's own
+  patients.
+
+## 20. Prescription pad
+
+Phase 1 of prescriptions. *Doctor → Prescription pad* (`/doctor/prescription-pad`), doctors only (assistants,
+patients and admins get 403).
+
+- **Print mode**: *Full letterhead* prints everything on plain paper: the English block on the left, the optional
+  Bangla block on the right (first line of each large), an optional logo in the middle, the chamber line, a footer
+  note and the signature. *Pre-printed pad* prints only the patient line, body and signature inside margins (mm) the
+  doctor measures on their own pad; the header, chamber and footer note are left to the paper.
+- **Paper**: A4, A5 or Letter. The page is laid out in real millimetres and `@page` sets the paper size with no
+  printer margins.
+- **Defaults**: until the doctor saves, the pad is built from their profile (name, qualifications, title,
+  `BMDC Reg. No.` + licence number).
+- **Images**: logo and signature are PNG/JPG/WebP ≤ 1 MB on the private disk, embedded in the page as data URIs,
+  never available by URL. Replacing or removing deletes the old file after commit.
+- **Preview and test print**: the settings page shows a live, scaled preview built from the same Blade component
+  (`x-prescriptions.sheet`) as the print page, with sample content. *Print test page* opens a standalone page with
+  sample content marked "Test print, not a prescription", for checking alignment on real paper (scale 100%, no
+  browser headers/footers).
+- Phase 2 (planned) uses the same sheet for real prescriptions, with the pad copied into each finalised
+  prescription.
+

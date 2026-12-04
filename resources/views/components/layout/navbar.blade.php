@@ -26,6 +26,7 @@
             ['label' => 'Announcements', 'icon' => 'fa-solid fa-bullhorn', 'url' => route('doctor.announcements.index'), 'active' => ['doctor.announcements.*'], 'counter' => 'notices'],
             ['label' => 'Assistants', 'icon' => 'fa-solid fa-user-nurse', 'url' => route('doctor.assistants.index'), 'active' => ['doctor.assistants.*']],
             ['label' => 'Profile', 'icon' => 'fa-regular fa-id-card', 'url' => route('doctor.profile'), 'active' => ['doctor.profile']],
+            ['label' => 'Prescription pad', 'icon' => 'fa-solid fa-file-prescription', 'url' => route('doctor.prescription-pad.edit'), 'active' => ['doctor.prescription-pad.*']],
             ['label' => 'Settings', 'icon' => 'fa-solid fa-gear', 'url' => route('doctor.settings'), 'active' => ['doctor.settings']],
         ],
         App\Models\User::ROLE_ASSISTANT => [

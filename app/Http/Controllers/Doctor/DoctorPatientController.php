@@ -46,8 +46,9 @@ class DoctorPatientController extends Controller
             ->when($search, fn (Builder $query) => $query->where(fn (Builder $matches) => $matches
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")
-                ->orWhere('phone', 'like', "%{$search}%")))
-            ->select(['id', 'name', 'email', 'phone', 'photo_path', 'is_walk_in', 'deactivated_at', 'password_change_required', 'temporary_password_expires_at', 'registered_by_doctor_profile_id'])
+                ->orWhere('phone', 'like', "%{$search}%")
+                ->when(User::normalizePatientNumber($search), fn (Builder $numbers, string $number) => $numbers->orWhere('patient_number', $number))))
+            ->select(['id', 'name', 'email', 'phone', 'patient_number', 'photo_path', 'is_walk_in', 'deactivated_at', 'password_change_required', 'temporary_password_expires_at', 'registered_by_doctor_profile_id'])
             ->withCount([
                 'appointments as appointment_count' => $ownAppointments,
                 'appointments as upcoming_count' => fn (Builder $appointments) => $ownAppointments($appointments)->upcoming(),

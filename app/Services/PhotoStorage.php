@@ -26,17 +26,21 @@ abstract class PhotoStorage
         return ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:min_width=64,min_height=64,max_width=4000,max_height=4000'];
     }
 
-    public function replace(Model $owner, UploadedFile $photo): void
+    /**
+     * Store the image and point the owner's column at it. Most owners keep their photo in photo_path; owners with
+     * several images (a prescription pad's logo and signature) name the column.
+     */
+    public function replace(Model $owner, UploadedFile $photo, string $column = 'photo_path'): void
     {
-        $previous = $owner->photo_path;
-        $owner->forceFill(['photo_path' => $photo->store(static::DIRECTORY, static::DISK)])->save();
+        $previous = $owner->getAttribute($column);
+        $owner->forceFill([$column => $photo->store(static::DIRECTORY, static::DISK)])->save();
         $this->deleteAfterCommit($previous);
     }
 
-    public function remove(Model $owner): void
+    public function remove(Model $owner, string $column = 'photo_path'): void
     {
-        $previous = $owner->photo_path;
-        $owner->forceFill(['photo_path' => null])->save();
+        $previous = $owner->getAttribute($column);
+        $owner->forceFill([$column => null])->save();
         $this->deleteAfterCommit($previous);
     }
 

@@ -31,6 +31,7 @@ use App\Http\Controllers\Doctor\DoctorScheduleController;
 use App\Http\Controllers\Doctor\DoctorSlotController;
 use App\Http\Controllers\Doctor\DoctorWaitlistController;
 use App\Http\Controllers\Doctor\GoogleCalendarController;
+use App\Http\Controllers\Doctor\PrescriptionPadController;
 use App\Http\Controllers\DoctorDirectoryController;
 use App\Http\Controllers\DoctorPhotoController;
 use App\Http\Controllers\HomeController;
@@ -164,6 +165,9 @@ Route::middleware(['auth', 'role:doctor'])->group(function () {
     Route::get('/doctor/schedule', [DoctorScheduleController::class, 'index'])->name('doctor.schedule');
     Route::get('/doctor/profile', [DoctorProfileController::class, 'profile'])->name('doctor.profile');
     Route::get('/doctor/settings', [DoctorProfileController::class, 'settings'])->name('doctor.settings');
+    Route::get('/doctor/prescription-pad', [PrescriptionPadController::class, 'edit'])->name('doctor.prescription-pad.edit');
+    Route::put('/doctor/prescription-pad', [PrescriptionPadController::class, 'update'])->name('doctor.prescription-pad.update');
+    Route::get('/doctor/prescription-pad/print', [PrescriptionPadController::class, 'print'])->name('doctor.prescription-pad.print');
     Route::put('/doctor/profile', [DoctorProfileController::class, 'update'])->name('doctor.profile.update');
     Route::put('/doctor/account', [DoctorProfileController::class, 'updateAccount'])->name('doctor.account.update');
     Route::get('/doctor/google-calendar/connect', [GoogleCalendarController::class, 'connect'])

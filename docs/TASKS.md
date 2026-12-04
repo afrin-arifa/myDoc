@@ -20,6 +20,7 @@ Legend: ✅ done · 🟡 partly done · ⬜ not started
 | 2026-11-30 | Visit length per availability window (1–120 min) |
 | 2026-12-02 | Password-reset privacy fixes; started pending requests shown as expired |
 | 2026-12-05 | Full project documentation (`docs/`, README, CLAUDE.md, AGENTS.md) |
+| 2026-12-05 | Prescriptions phase 1: patient numbers; prescription pad (letterhead or pre-printed, A4/A5/Letter, logo, signature, live preview, test print) |
 
 ## 2. Known limitations
 
@@ -44,6 +45,8 @@ Legend: ✅ done · 🟡 partly done · ⬜ not started
 | B5 | Bengali SMS (and UI) translations | ⬜ | Enables masking sender ids |
 | B6 | Image re-encoding when GD/Imagick is available | ⬜ | Strip metadata, normalise uploads |
 | B7 | Manual cross-browser QA pass | ⬜ | |
+| B8 | Prescriptions phase 2: write, draft, finalise and print a prescription from an appointment; patient view | ⬜ | Uses `x-prescriptions.sheet`; snapshot the pad on finalise; doctor writes, assistants print |
+| B9 | Prescriptions phase 3: templates, copy last prescription, medicine autocomplete | ⬜ | Per-doctor medicine list first |
 
 ## 4. How to pick up a task
 

@@ -26,7 +26,7 @@
                 <form class="filter-bar row g-2 align-items-end mb-4" method="GET" action="{{ $workspace->url('doctor.patients.index') }}" role="search">
                     <div class="col-sm-9">
                         <label class="form-label" for="search">{{ $forAssistant ? 'Search patients' : 'Search your patients' }}</label>
-                        <input class="form-control" id="search" name="search" type="search" value="{{ $search }}" maxlength="100" placeholder="Name, email or phone">
+                        <input class="form-control" id="search" name="search" type="search" value="{{ $search }}" maxlength="100" placeholder="Name, email, phone or patient ID">
                     </div>
                     <div class="col-sm-3 d-grid">
                         <button class="btn btn-outline-primary" type="submit">Search</button>
@@ -63,7 +63,7 @@
                                             @endif
                                             @if ($patient->is_walk_in)<span class="badge text-bg-light ms-1">Walk-in</span>@endif
                                             @if ($patient->mustChangePassword())<span class="badge text-bg-warning ms-1">{{ $patient->temporaryPasswordExpired() ? 'One-time password expired' : 'Awaiting first sign-in' }}</span>@endif
-                                            <br><span class="small text-secondary">{{ $patient->email ?? 'No account' }}</span>
+                                            <br><span class="small text-secondary">@if ($patient->patient_number){{ $patient->patient_number }} · @endif{{ $patient->email ?? 'No account' }}</span>
                                         </td>
                                         <td>{{ $patient->phone ?: '—' }}</td>
                                         <td class="text-center">{{ $patient->appointment_count }}</td>

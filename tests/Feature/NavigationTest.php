@@ -63,6 +63,7 @@ class NavigationTest extends TestCase
             'Announcements' => route('doctor.announcements.index'),
             'Assistants' => route('doctor.assistants.index'),
             'Profile' => route('doctor.profile'),
+            'Prescription pad' => route('doctor.prescription-pad.edit'),
             'Settings' => route('doctor.settings'),
         ], $this->navLinks($response));
         $this->assertSame(['Medical records'], $this->activeLinks($response));

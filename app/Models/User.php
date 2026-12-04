@@ -37,6 +37,37 @@ class User extends Authenticatable
                 Password::broker()->deleteToken($user);
             }
         });
+
+        // Every patient gets a patient number as soon as the account exists, however it was created.
+        static::saved(function (User $user): void {
+            if ($user->role === 'patient' && $user->patient_number === null) {
+                $user->forceFill(['patient_number' => self::patientNumberFor((int) $user->id)])->saveQuietly();
+            }
+        });
+    }
+
+    /**
+     * Added to the id so the first patient numbers have five digits rather than starting at "P-1".
+     */
+    private const PATIENT_NUMBER_OFFSET = 10000;
+
+    /**
+     * The patient number given to the account with this id, for example "P-10458". Numbers are only ever assigned
+     * once and then read from the patient_number column, so changing this format never changes existing numbers.
+     */
+    public static function patientNumberFor(int $id): string
+    {
+        return 'P-'.($id + self::PATIENT_NUMBER_OFFSET);
+    }
+
+    /**
+     * The stored form of a patient number typed by staff ("p10458", "P-10458", "10458"), or null when it is not one.
+     */
+    public static function normalizePatientNumber(?string $value): ?string
+    {
+        $digits = preg_match('/\A\s*p?\s*-?\s*(\d{5,12})\s*\z/i', (string) $value, $matches) === 1 ? $matches[1] : null;
+
+        return $digits === null ? null : 'P-'.$digits;
     }
 
     /**

@@ -10,6 +10,7 @@
                 <p class="doctor-detail__title">My profile</p>
                 <h1 class="doctor-detail__name">{{ $user->name }}</h1>
                 <ul class="patient-profile__contact" aria-label="Contact details">
+                    @if ($user->patient_number)<li><i class="fa-regular fa-id-badge" aria-hidden="true"></i>Patient ID {{ $user->patient_number }}</li>@endif
                     <li><i class="fa-regular fa-envelope" aria-hidden="true"></i>{{ $user->email }}</li>
                     <li><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i>{{ $user->phone ?: 'No mobile number yet' }}</li>
                 </ul>

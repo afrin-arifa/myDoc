@@ -5828,3 +5828,322 @@ dd > a:not([class]),
         margin-right: 0.35rem;
     }
 }
+
+/* Prescription pad: one page in real millimetres, shared by the settings preview, test print and prescriptions. */
+.rx-sheet {
+    --rx-accent: #167d91;
+    --rx-ink: #1b2733;
+    --rx-muted: #5b6875;
+    --rx-line: #cfd8de;
+    background: #fff;
+    box-sizing: border-box;
+    color: var(--rx-ink);
+    display: flex;
+    flex-direction: column;
+    font-family: "Noto Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.45;
+    min-height: var(--rx-height);
+    padding: var(--rx-margin-top) var(--rx-margin-right) var(--rx-margin-bottom) var(--rx-margin-left);
+    position: relative;
+    width: var(--rx-width);
+
+    p {
+        margin: 0;
+    }
+
+    [lang="bn"] {
+        font-family: "Noto Sans Bengali", "Nirmala UI", "Vrinda", "Kohinoor Bangla", "Bangla Sangam MN", "Hind Siliguri", sans-serif;
+    }
+}
+
+.rx-sheet__preprinted-zone {
+    display: none;
+}
+
+.rx-letterhead {
+    align-items: flex-start;
+    border-bottom: 2px solid var(--rx-accent);
+    display: flex;
+    gap: 6mm;
+    justify-content: space-between;
+    padding-bottom: 3mm;
+}
+
+.rx-letterhead__block {
+    color: var(--rx-muted);
+    flex: 1 1 0;
+    font-size: 9.5pt;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.rx-letterhead__block--end {
+    text-align: right;
+}
+
+.rx-letterhead__name {
+    color: var(--rx-accent);
+    font-size: 15pt;
+    font-weight: 700;
+    line-height: 1.25;
+    margin-bottom: 1mm !important;
+}
+
+.rx-letterhead__logo img {
+    max-height: 22mm;
+    max-width: 30mm;
+    object-fit: contain;
+}
+
+.rx-letterhead__chamber {
+    border-bottom: 1px solid var(--rx-line);
+    color: var(--rx-muted);
+    font-size: 9pt;
+    padding: 1.5mm 0;
+}
+
+.rx-patient {
+    border-bottom: 1px solid var(--rx-line);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 9.5pt;
+    gap: 1mm 6mm;
+    justify-content: space-between;
+    padding: 2mm 0;
+}
+
+.rx-body {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: 34% 1fr;
+}
+
+.rx-body__notes {
+    border-right: 1px solid var(--rx-line);
+    font-size: 9.5pt;
+    padding: 3mm 4mm 3mm 0;
+
+    p {
+        margin-bottom: 3mm;
+    }
+}
+
+.rx-heading {
+    color: var(--rx-ink);
+    font-size: 9.5pt;
+    font-weight: 700;
+    margin: 0 0 0.5mm;
+}
+
+.rx-body__rx {
+    padding: 2mm 0 3mm 5mm;
+}
+
+.rx-symbol {
+    color: var(--rx-accent);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 22pt;
+    font-style: italic;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 2mm !important;
+}
+
+.rx-medicines {
+    margin: 0 0 4mm;
+    padding-left: 5mm;
+
+    li {
+        margin-bottom: 2.5mm;
+    }
+
+    span {
+        color: var(--rx-muted);
+        display: block;
+    }
+}
+
+.rx-advice {
+    font-size: 9.5pt;
+    margin-bottom: 1mm !important;
+}
+
+.rx-footer {
+    align-items: flex-end;
+    border-top: 1px solid var(--rx-line);
+    display: flex;
+    gap: 6mm;
+    justify-content: space-between;
+    margin-top: 4mm;
+    padding-top: 2mm;
+}
+
+.rx-footer__info {
+    color: var(--rx-muted);
+    font-size: 8.5pt;
+}
+
+.rx-signature {
+    min-width: 40mm;
+    text-align: center;
+}
+
+.rx-signature__image {
+    display: block;
+    margin: 0 auto 1mm;
+    max-height: 16mm;
+    max-width: 45mm;
+    object-fit: contain;
+}
+
+.rx-signature__name {
+    border-top: 1px solid var(--rx-ink);
+    font-size: 9pt;
+    font-weight: 600;
+    padding-top: 1mm;
+}
+
+.rx-signature__label {
+    color: var(--rx-muted);
+    font-size: 8pt;
+}
+
+/* On a pre-printed pad the paper already carries the header, chamber and footer note. */
+.rx-sheet--preprinted {
+    .rx-letterhead,
+    .rx-letterhead__chamber,
+    .rx-footer__note {
+        display: none !important;
+    }
+}
+
+/* Settings preview: the real-size page, scaled down by JS to the panel width. */
+.rx-preview {
+    background: var(--mydoc-canvas);
+    border-radius: var(--mydoc-radius-sm);
+    overflow: hidden;
+    padding: 12px;
+}
+
+.rx-preview .rx-sheet {
+    box-shadow: var(--mydoc-shadow-sm);
+    transform: scale(var(--rx-scale, 0.6));
+    transform-origin: top left;
+}
+
+.rx-preview .rx-sheet--preprinted .rx-sheet__preprinted-zone {
+    align-items: center;
+    background: repeating-linear-gradient(135deg, #f4f6f8 0 6px, #e9edf1 6px 12px);
+    color: var(--rx-muted);
+    display: flex;
+    font-size: 10pt;
+    height: var(--rx-margin-top);
+    justify-content: center;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+@media (min-width: 1200px) {
+    .rx-preview-panel {
+        position: sticky;
+        top: 1rem;
+    }
+}
+
+.rx-choice-grid {
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}
+
+.rx-choice {
+    border: 1px solid var(--mydoc-line-strong);
+    border-radius: var(--mydoc-radius-sm);
+    cursor: pointer;
+    display: block;
+    height: 100%;
+    padding: 0.75rem 0.9rem;
+
+    strong {
+        display: block;
+    }
+
+    span {
+        color: var(--mydoc-muted);
+        font-size: 0.85rem;
+    }
+}
+
+.btn-check:checked + .rx-choice {
+    background: var(--mydoc-tint);
+    border-color: var(--mydoc-primary);
+    box-shadow: var(--mydoc-ring);
+}
+
+.btn-check:focus-visible + .rx-choice {
+    outline: 2px solid var(--mydoc-primary);
+    outline-offset: 2px;
+}
+
+/* Print page: the sheet on a grey desk on screen; only the sheet on paper. */
+.rx-print-body {
+    background: #e9edf1;
+    margin: 0;
+}
+
+.rx-print-toolbar {
+    align-items: center;
+    background: #fff;
+    border-bottom: 1px solid var(--mydoc-line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+}
+
+.rx-print-toolbar__hint {
+    color: var(--mydoc-muted);
+    flex: 1 1 20rem;
+    font-size: 0.85rem;
+    margin: 0;
+}
+
+.rx-print-main {
+    display: flex;
+    justify-content: center;
+    padding: 1.5rem 0.5rem;
+
+    .rx-sheet {
+        box-shadow: var(--mydoc-shadow);
+    }
+}
+
+@media print {
+    .rx-print-body {
+        background: #fff;
+    }
+
+    .rx-print-toolbar {
+        display: none !important;
+    }
+
+    .rx-print-main {
+        display: block;
+        padding: 0;
+
+        .rx-sheet {
+            box-shadow: none;
+            /* Slightly under the paper height so rounding never spills onto a second page. */
+            min-height: calc(var(--rx-height) - 1mm);
+        }
+    }
+
+    .rx-sheet {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}

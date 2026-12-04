@@ -1,6 +1,6 @@
 # Route Map
 
-All routes are in [routes/web.php](../routes/web.php). Generated from `php artisan route:list --except-vendor` (169 routes, plus the `/up` health check). Regenerate this file when routes change.
+All routes are in [routes/web.php](../routes/web.php). Generated from `php artisan route:list --except-vendor` (172 routes, plus the `/up` health check). Regenerate this file when routes change.
 
 - Every route also runs the `web` group: security headers, numbered-URL redirect, the one-time-password gate and session/password binding.
 - Parameters such as `{appointment}` take the 7-letter URL code (old numeric ids still work); `{doctor}` on `/doctors/...` takes the doctor's slug.
@@ -117,6 +117,9 @@ All routes are in [routes/web.php](../routes/web.php). Generated from `php artis
 | POST | `/doctor/waitlist/entries/{entry}/offer` | doctor.waitlist.offer | `Doctor\DoctorWaitlistController@offer` | auth, role:doctor |
 | POST | `/doctor/waitlist/offers/{offer}/withdraw` | doctor.waitlist.withdraw | `Doctor\DoctorWaitlistController@withdraw` | auth, role:doctor |
 | PATCH | `/doctor/waitlist/settings` | doctor.waitlist.settings | `Doctor\DoctorWaitlistController@updateSettings` | auth, role:doctor |
+| GET | `/doctor/prescription-pad` | doctor.prescription-pad.edit | `Doctor\PrescriptionPadController@edit` | auth, role:doctor |
+| PUT | `/doctor/prescription-pad` | doctor.prescription-pad.update | `Doctor\PrescriptionPadController@update` | auth, role:doctor |
+| GET | `/doctor/prescription-pad/print` | doctor.prescription-pad.print | `Doctor\PrescriptionPadController@print` | auth, role:doctor |
 
 ## Doctor Assistant (`role:assistant`; workspace routes add `works-for-doctor`)
 

@@ -505,3 +505,90 @@ window.addEventListener("pageshow", (event) => {
 
 // Re-open a dialog after a failed submission (e.g. a missing cancellation reason) so the error is visible.
 document.querySelectorAll(".modal[data-show-on-load]").forEach((dialog) => Modal.getOrCreateInstance(dialog).show());
+
+// Print buttons on printable pages.
+document.querySelectorAll("[data-print-page]").forEach((button) => button.addEventListener("click", () => window.print()));
+
+// Prescription pad settings: keep the preview page in step with the form, scaled to fit its panel.
+const prescriptionPadForm = document.querySelector("[data-rx-pad-form]");
+const prescriptionPreview = document.querySelector("[data-rx-preview]");
+if (prescriptionPadForm && prescriptionPreview) {
+    const sheet = prescriptionPreview.querySelector("[data-rx-sheet]");
+    const field = (name) => prescriptionPadForm.querySelector(`[data-rx-input="${name}"]:checked, [data-rx-input="${name}"]:not([type="radio"])`);
+
+    const fitPreview = () => {
+        const available = prescriptionPreview.clientWidth - 24;
+        const scale = Math.min(1, available / sheet.offsetWidth);
+        sheet.style.setProperty("--rx-scale", scale.toFixed(4));
+        prescriptionPreview.style.height = `${Math.ceil(sheet.offsetHeight * scale) + 24}px`;
+    };
+
+    const renderHeader = (side) => {
+        const block = sheet.querySelector(`[data-rx-header="${side}"]`);
+        const lines = (field(`header_${side}`)?.value ?? "").split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "");
+        block.replaceChildren(...lines.map((line, index) => {
+            const paragraph = document.createElement("p");
+            paragraph.className = index === 0 ? "rx-letterhead__line rx-letterhead__name" : "rx-letterhead__line";
+            paragraph.textContent = line;
+            return paragraph;
+        }));
+    };
+
+    const render = () => {
+        const preprinted = field("print_mode")?.value === "preprinted";
+        const paper = field("paper_size");
+        const margins = ["top", "right", "bottom", "left"].map((side) => preprinted ? Math.max(0, Number(field(`margin_${side}`)?.value) || 0) : 12);
+
+        sheet.classList.toggle("rx-sheet--preprinted", preprinted);
+        sheet.style.setProperty("--rx-width", `${paper?.dataset.width ?? 210}mm`);
+        sheet.style.setProperty("--rx-height", `${paper?.dataset.height ?? 297}mm`);
+        ["top", "right", "bottom", "left"].forEach((side, index) => sheet.style.setProperty(`--rx-margin-${side}`, `${margins[index]}mm`));
+        prescriptionPadForm.querySelector("[data-rx-margin-fields]").hidden = !preprinted;
+        prescriptionPadForm.querySelector("[data-rx-letterhead-fields]").hidden = preprinted;
+
+        renderHeader("left");
+        renderHeader("right");
+        const note = sheet.querySelector("[data-rx-footer-note]");
+        note.textContent = field("footer_note")?.value.trim() ?? "";
+        note.hidden = note.textContent === "";
+        fitPreview();
+    };
+
+    const showImage = (kind, src) => {
+        const image = sheet.querySelector(kind === "logo" ? "[data-rx-logo]" : "[data-rx-signature]");
+        const target = kind === "logo" ? sheet.querySelector("[data-rx-logo-wrap]") : image;
+        if (src) {
+            image.src = src;
+        }
+        target.hidden = !src;
+    };
+
+    prescriptionPadForm.querySelectorAll("[data-rx-image]").forEach((input) => {
+        const kind = input.dataset.rxImage;
+        const original = sheet.querySelector(kind === "logo" ? "[data-rx-logo]" : "[data-rx-signature]").getAttribute("src") || null;
+        const remove = prescriptionPadForm.querySelector(`[data-rx-remove="${kind}"]`);
+        let chosen = null;
+
+        const update = () => {
+            if (chosen) {
+                URL.revokeObjectURL(chosen);
+                chosen = null;
+            }
+            const file = input.files[0];
+            if (file && file.type.startsWith("image/") && input.validity.valid) {
+                chosen = URL.createObjectURL(file);
+            }
+            showImage(kind, chosen ?? (remove?.checked ? null : original));
+            fitPreview();
+        };
+
+        input.addEventListener("change", update);
+        remove?.addEventListener("change", update);
+    });
+
+    prescriptionPadForm.addEventListener("input", render);
+    prescriptionPadForm.addEventListener("change", render);
+    window.addEventListener("resize", fitPreview);
+    sheet.querySelectorAll("img").forEach((image) => image.addEventListener("load", fitPreview));
+    render();
+}

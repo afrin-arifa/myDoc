@@ -61,6 +61,7 @@ active, and the doctor is active. Every action is recorded under the assistant's
 ### Doctor — `/doctor/...`
 - Everything in the ability table above for their own profile only.
 - Profile (bio, qualifications, specialties, fees, photo, accepting patients), account settings, Google Calendar.
+- Prescription pad (letterhead, logo, signature, paper, print mode). Doctor only, own pad only.
 - See their current assistants (read-only).
 
 ### Doctor Assistant — `/assistant/...`

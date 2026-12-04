@@ -167,6 +167,11 @@ class DoctorProfile extends Model
         return $this->hasOne(GoogleCalendarConnection::class);
     }
 
+    public function prescriptionPad(): HasOne
+    {
+        return $this->hasOne(PrescriptionPad::class);
+    }
+
     /**
      * Limit the query to doctors who accept patients and whose account is active.
      *
