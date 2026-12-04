@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Models\DoctorProfile;
 use App\Models\User;
 use App\Services\DoctorWorkspace;
+use App\Services\Payments\NullPaymentGateway;
+use App\Services\Payments\PaymentGateway;
+use App\Services\Payments\SslCommerzGateway;
 use App\Services\Sms\BulkSmsBdGateway;
 use App\Services\Sms\LogSmsGateway;
 use App\Services\Sms\NullSmsGateway;
@@ -46,6 +49,27 @@ class AppServiceProvider extends ServiceProvider
                     (int) config('sms.connect_timeout', 5),
                 ),
                 default => new NullSmsGateway,
+            };
+        });
+
+        $this->app->singleton(PaymentGateway::class, function ($app): PaymentGateway {
+            $driver = (string) config('payments.driver', 'none');
+
+            // Automated tests must never reach a real gateway.
+            if ($app->runningUnitTests()) {
+                $driver = 'none';
+            }
+
+            return match ($driver) {
+                'sslcommerz' => new SslCommerzGateway(
+                    $app->make(HttpFactory::class),
+                    config('payments.sslcommerz.store_id'),
+                    config('payments.sslcommerz.store_password'),
+                    (bool) config('payments.sslcommerz.sandbox', true),
+                    (int) config('payments.timeout', 15),
+                    (int) config('payments.connect_timeout', 5),
+                ),
+                default => new NullPaymentGateway,
             };
         });
     }

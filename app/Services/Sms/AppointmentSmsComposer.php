@@ -47,6 +47,7 @@ class AppointmentSmsComposer
             AppointmentNotification::TYPE_RESCHEDULED => "myDoc: Your appointment {$reference} with {$doctor} has moved to {$when}{$at}.",
             AppointmentNotification::TYPE_REMINDER => "myDoc reminder: Your appointment {$reference} with {$doctor} is on {$when}{$at}.",
             AppointmentNotification::TYPE_EXPIRED => "myDoc: Your appointment request {$reference} with {$doctor} on {$when} was not confirmed in time and has expired. You can book another time on myDoc.",
+            AppointmentNotification::TYPE_PRESCRIPTION_READY => "myDoc: {$doctor} has issued your prescription for appointment {$reference}. View or print it on myDoc.",
         };
     }
 

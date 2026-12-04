@@ -39,6 +39,17 @@ class DoctorWorkspace
      */
     public const ASSISTANT_ROUTES = [
         'doctor.appointments.index' => 'appointments.index',
+        'doctor.prescriptions.show' => 'prescriptions.show',
+        'doctor.prescriptions.print' => 'prescriptions.print',
+        'doctor.payments.index' => 'payments.index',
+        'doctor.medicines.index' => 'medicines.index',
+        'doctor.medicines.store' => 'medicines.store',
+        'doctor.medicines.update' => 'medicines.update',
+        'doctor.medicines.destroy' => 'medicines.destroy',
+        'doctor.medicines.common.remove' => 'medicines.common.remove',
+        'doctor.medicines.common.restore' => 'medicines.common.restore',
+        'doctor.payments.store' => 'payments.store',
+        'doctor.payments.receipt' => 'payments.receipt',
         'doctor.appointments.create' => 'appointments.create',
         'doctor.appointments.store' => 'appointments.store',
         'doctor.appointments.show' => 'appointments.show',

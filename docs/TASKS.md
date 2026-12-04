@@ -21,6 +21,10 @@ Legend: ✅ done · 🟡 partly done · ⬜ not started
 | 2026-12-02 | Password-reset privacy fixes; started pending requests shown as expired |
 | 2026-12-05 | Full project documentation (`docs/`, README, CLAUDE.md, AGENTS.md) |
 | 2026-12-05 | Prescriptions phase 1: patient numbers; prescription pad (letterhead or pre-printed, A4/A5/Letter, logo, signature, live preview, test print) |
+| 2026-12-05 | Prescriptions phase 2: write, save draft, finalise, revise, discard and print from the appointment; assistants view/print; patients view/print |
+| 2026-12-05 | Prescriptions phase 3 (templates, copy last, medicine autocomplete), prescription-ready email/SMS, admin read access; payments (counter, SSLCommerz online, refunds, receipts, staff and admin lists) |
+| 2026-12-05 | Medicine dropdown in the writer and a per-doctor medicine list kept by the doctor and assistants |
+| 2026-12-05 | Medicines with form, strength, company and generic name; 100 common medicines with remove-all / add-back |
 
 ## 2. Known limitations
 
@@ -33,20 +37,23 @@ Legend: ✅ done · 🟡 partly done · ⬜ not started
 | L5 | PHP upload limit 2 MB on the dev CLI | Raise `upload_max_filesize`/`post_max_size` for 10 MB documents |
 | L6 | BulkSMSBD masking sender ids need Bengali text | Use a non-masking sender id until messages are translated |
 | L7 | Walk-in patients cannot sign in until an admin adds an email | By design |
+| L8 | Online payment needs the patient's email and Bangladeshi mobile number | SSLCommerz requires both |
 
 ## 3. Backlog (Release 2 and later)
 
 | # | Task | Status | Notes |
 |---|---|---|---|
 | B1 | Voice and video consultations | 🟡 | Data model, `consultation_type`, start-window logic and `BOOKING_REMOTE_CONSULTATIONS` switch exist; needs a call provider and UI |
-| B2 | Online payment of consultation fees | ⬜ | Fees are already snapshotted on each appointment (`consultation_fee`, `fee_type`) |
+| B2 | Online payment of consultation fees | ✅ | SSLCommerz driver; must be tested with a sandbox store before going live (B11) |
 | B3 | Admin audit-log viewer for workspace events | ⬜ | Table `doctor_workspace_events` is ready |
 | B4 | Admin change-password page | ⬜ | Reuse `UpdatePasswordRequest` / `PUT /profile/password` |
 | B5 | Bengali SMS (and UI) translations | ⬜ | Enables masking sender ids |
 | B6 | Image re-encoding when GD/Imagick is available | ⬜ | Strip metadata, normalise uploads |
 | B7 | Manual cross-browser QA pass | ⬜ | |
-| B8 | Prescriptions phase 2: write, draft, finalise and print a prescription from an appointment; patient view | ⬜ | Uses `x-prescriptions.sheet`; snapshot the pad on finalise; doctor writes, assistants print |
-| B9 | Prescriptions phase 3: templates, copy last prescription, medicine autocomplete | ⬜ | Per-doctor medicine list first |
+| B10 | QR / public verification link on printed prescriptions | ⬜ | Needs a decision: a public page conflicts with "no guest access"; QR needs a library |
+| B11 | Run an end-to-end SSLCommerz sandbox payment, then switch to live credentials | ⬜ | Register `${APP_URL}/payments/sslcommerz/ipn` as the IPN URL in the merchant panel |
+| B12 | Refunds through the SSLCommerz refund API (today refunds are done in the merchant panel and recorded in myDoc) | ⬜ | |
+| B13 | Verify the 100 common medicines against a drug database (e.g. MedEx), or import a full one | ⬜ | Today's list is from general knowledge |
 
 ## 4. How to pick up a task
 

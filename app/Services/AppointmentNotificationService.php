@@ -27,6 +27,7 @@ class AppointmentNotificationService
         AppointmentNotification::TYPE_REMINDER => [AppointmentNotification::AUDIENCE_PATIENT],
         AppointmentNotification::TYPE_STAFF_CANCELLED => [AppointmentNotification::AUDIENCE_PATIENT, AppointmentNotification::AUDIENCE_DOCTOR],
         AppointmentNotification::TYPE_EXPIRED => [AppointmentNotification::AUDIENCE_PATIENT],
+        AppointmentNotification::TYPE_PRESCRIPTION_READY => [AppointmentNotification::AUDIENCE_PATIENT],
     ];
 
     /**
@@ -46,6 +47,7 @@ class AppointmentNotificationService
     public const EMAIL_AUDIENCES = [
         AppointmentNotification::TYPE_STAFF_CANCELLED => [AppointmentNotification::AUDIENCE_PATIENT, AppointmentNotification::AUDIENCE_DOCTOR],
         AppointmentNotification::TYPE_EXPIRED => [AppointmentNotification::AUDIENCE_PATIENT],
+        AppointmentNotification::TYPE_PRESCRIPTION_READY => [AppointmentNotification::AUDIENCE_PATIENT],
     ];
 
     /**

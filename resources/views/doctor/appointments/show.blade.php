@@ -85,6 +85,119 @@
             @endif
         </section>
 
+        @if ($currentPrescription || $draftPrescription || $canWritePrescription)
+            <section class="appointment-detail__prescription" aria-labelledby="prescription-heading" data-appointment-prescription>
+                <div>
+                    <h2 class="h6 mb-1" id="prescription-heading"><span class="rx-symbol-inline" aria-hidden="true">Rx</span> Prescription</h2>
+                    @if ($currentPrescription)
+                        <p class="mb-0 small text-secondary">{{ $currentPrescription->number }} · finalised {{ $currentPrescription->finalised_at->format('M j, Y g:i A') }}@if ($currentPrescription->version > 1) · version {{ $currentPrescription->version }}@endif</p>
+                    @endif
+                    @if ($draftPrescription)
+                        <p class="mb-0 small text-secondary">{{ $draftPrescription->revision_of_id ? 'Revision' : 'Draft' }} saved {{ $draftPrescription->updated_at->diffForHumans() }}, not final yet.</p>
+                    @endif
+                    @if (! $currentPrescription && ! $draftPrescription)
+                        <p class="mb-0 small text-secondary">No prescription yet.</p>
+                    @endif
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    @if ($currentPrescription)
+                        <a class="btn btn-sm btn-outline-primary" href="{{ $workspace->url('doctor.prescriptions.show', $currentPrescription) }}">View</a>
+                        <a class="btn btn-sm btn-primary" href="{{ $workspace->url('doctor.prescriptions.print', $currentPrescription) }}" target="_blank" rel="noopener"><i class="fa-solid fa-print me-1" aria-hidden="true"></i>Print</a>
+                    @endif
+                    @if ($draftPrescription)
+                        <a class="btn btn-sm btn-primary" href="{{ route('doctor.prescriptions.edit', $draftPrescription) }}"><i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Continue writing</a>
+                    @elseif (! $currentPrescription && $canWritePrescription)
+                        <a class="btn btn-sm btn-primary" href="{{ route('doctor.prescriptions.create', $appointment) }}"><i class="fa-solid fa-file-prescription me-1" aria-hidden="true"></i>Write prescription</a>
+                    @endif
+                </div>
+            </section>
+        @endif
+
+        @if ($canViewPayments)
+            @php($paidPayment = $payments->firstWhere('status', App\Models\Payment::STATUS_PAID))
+            <section class="appointment-detail__payment" aria-labelledby="payment-heading" data-appointment-payment>
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <div>
+                        <h2 class="h6 mb-1" id="payment-heading"><i class="fa-regular fa-money-bill-1 me-1 text-primary" aria-hidden="true"></i>Payment</h2>
+                        @if ($paidPayment)
+                            <p class="mb-0 small"><span class="badge text-bg-success me-1">Paid</span>{{ $paidPayment->amountLabel() }} · {{ $paidPayment->methodLabel() }} · {{ $paidPayment->paid_at->format('M j, Y g:i A') }}</p>
+                        @elseif ($amountDue !== null)
+                            <p class="mb-0 small"><span class="badge text-bg-warning me-1">Not paid</span>{{ App\Services\ConsultationFee::format($amountDue) }} due</p>
+                        @else
+                            <p class="mb-0 small text-secondary">{{ $notPayableReason }}</p>
+                        @endif
+                    </div>
+                    @if ($canRecordPayment)
+                        <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#record-payment" aria-expanded="{{ $errors->hasAny(['method', 'reference', 'note']) ? 'true' : 'false' }}" aria-controls="record-payment"><i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Record payment</button>
+                    @endif
+                </div>
+                @error('payment')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
+
+                @if ($canRecordPayment)
+                    <form @class(['collapse', 'show' => $errors->hasAny(['method', 'reference', 'note']), 'payment-form']) id="record-payment" method="POST" action="{{ $workspace->url('doctor.payments.store', $appointment) }}" data-disable-on-submit>
+                        @csrf
+                        <fieldset>
+                            <legend class="form-label small mb-1">How did the patient pay {{ App\Services\ConsultationFee::format($amountDue) }}?</legend>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach (App\Models\Payment::COUNTER_METHODS as $value => $label)
+                                    <input class="btn-check" type="radio" name="method" id="payment_method_{{ $value }}" value="{{ $value }}" @checked(old('method', 'cash') === $value)>
+                                    <label class="btn btn-sm btn-outline-primary" for="payment_method_{{ $value }}">{{ $label }}</label>
+                                @endforeach
+                            </div>
+                            @error('method')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                        </fieldset>
+                        <div class="row g-2 mt-1">
+                            <div class="col-md-5">
+                                <label class="form-label small mb-1" for="payment_reference">Transaction ID <span class="text-secondary">(bKash, Nagad, card, bank)</span></label>
+                                <input class="form-control form-control-sm @error('reference') is-invalid @enderror" id="payment_reference" name="reference" maxlength="100" value="{{ old('reference') }}">
+                            </div>
+                            <div class="col-md-7">
+                                <label class="form-label small mb-1" for="payment_note">Note <span class="text-secondary">(optional)</span></label>
+                                <input class="form-control form-control-sm @error('note') is-invalid @enderror" id="payment_note" name="note" maxlength="255" value="{{ old('note') }}">
+                            </div>
+                        </div>
+                        <button class="btn btn-sm btn-primary mt-2" type="submit">Record {{ App\Services\ConsultationFee::format($amountDue) }} received</button>
+                    </form>
+                @endif
+
+                @if ($payments->isNotEmpty())
+                    <ul class="payment-history">
+                        @foreach ($payments as $payment)
+                            <li>
+                                <div>
+                                    <span @class(['badge me-1', 'text-bg-success' => $payment->isPaid(), 'text-bg-light' => in_array($payment->status, ['refunded', 'failed'], true), 'text-bg-danger' => $payment->status === 'needs_review'])>{{ $payment->statusLabel() }}</span>
+                                    {{ $payment->amountLabel() }} · {{ $payment->methodLabel() }}
+                                    @if ($payment->reference)<span class="text-secondary"> · {{ $payment->reference }}</span>@endif
+                                    <span class="d-block small text-secondary">
+                                        {{ ($payment->paid_at ?? $payment->created_at)->format('M j, Y g:i A') }}@if ($payment->recorder) · {{ $payment->isOnline() ? 'paid online by' : 'recorded by' }} {{ $payment->recorder->name }}@endif
+                                        @if ($payment->refund_reason) · refunded: {{ $payment->refund_reason }}@endif
+                                        @if ($payment->gateway_message) · {{ $payment->gateway_message }}@endif
+                                    </span>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2 align-items-start">
+                                    @if ($payment->paid_at)
+                                        <a class="btn btn-sm btn-outline-secondary" href="{{ $workspace->url('doctor.payments.receipt', $payment) }}" target="_blank" rel="noopener">Receipt</a>
+                                    @endif
+                                    @if ($canRefundPayments && in_array($payment->status, ['paid', 'needs_review'], true) && $workspace->routeAvailable('doctor.payments.refund'))
+                                        <details class="payment-refund">
+                                            <summary class="btn btn-sm btn-outline-danger">Refund</summary>
+                                            <form method="POST" action="{{ route('doctor.payments.refund', $payment) }}" data-confirm="Mark {{ $payment->amountLabel() }} as refunded to the patient?">
+                                                @csrf
+                                                <label class="form-label small mb-1" for="refund_reason_{{ $payment->id }}">Reason</label>
+                                                <input class="form-control form-control-sm" id="refund_reason_{{ $payment->id }}" name="refund_reason" maxlength="255" required>
+                                                @if ($payment->isOnline())<p class="small text-secondary my-1">Return the money from your payment gateway merchant panel too.</p>@endif
+                                                <button class="btn btn-sm btn-danger mt-1" type="submit">Mark refunded</button>
+                                            </form>
+                                        </details>
+                                    @endif
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </section>
+        @endif
+
         @if ($isOpen || $canBookFollowUp || ($canStart && $workspace->routeAvailable('doctor.appointments.start')))
             <div class="appointment-detail__actions">
                 <div class="appointment-detail__action-group">

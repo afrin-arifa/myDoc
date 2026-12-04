@@ -35,6 +35,14 @@ class GuestAccessTest extends TestCase
      */
     private const FRAMEWORK_URIS = ['up', 'storage/{path}', '_boost/browser-logs'];
 
+    /**
+     * Payment gateway callbacks: posted by the gateway from its own site, so they work without a session and show
+     * nothing; they only redirect, and PaymentTest checks they trust nothing they receive.
+     *
+     * @var list<string>
+     */
+    private const GATEWAY_CALLBACKS = ['payments.gateway.return', 'payments.gateway.ipn'];
+
     public function test_every_application_page_sends_guests_to_the_login_page(): void
     {
         $checked = 0;
@@ -56,6 +64,7 @@ class GuestAccessTest extends TestCase
         $open = collect(Route::getRoutes()->getRoutes())
             ->reject(fn (RouteDefinition $route) => in_array($route->uri(), self::FRAMEWORK_URIS, true))
             ->reject(fn (RouteDefinition $route) => in_array('auth', $route->gatherMiddleware(), true))
+            ->reject(fn (RouteDefinition $route) => in_array($route->getName(), self::GATEWAY_CALLBACKS, true))
             ->map(fn (RouteDefinition $route) => $route->getName() ?? $route->methods()[0].' '.$route->uri())
             ->unique()->sort()->values()->all();
 
@@ -67,6 +76,16 @@ class GuestAccessTest extends TestCase
                 $this->assertContains('guest', Route::getRoutes()->getByName($name)->gatherMiddleware(), "[{$name}] must be guest-only.");
             }
         }
+    }
+
+    public function test_payment_gateway_callbacks_only_redirect_guests_and_never_start_a_session(): void
+    {
+        $this->post(route('payments.gateway.return', 'success'), ['tran_id' => 'unknown', 'val_id' => 'x'])
+            ->assertRedirect(route('patient.dashboard'))
+            ->assertCookieMissing(config('session.cookie'));
+        $this->post(route('payments.gateway.ipn'), ['tran_id' => 'unknown', 'val_id' => 'x'])->assertOk()->assertSee('OK');
+        $this->get('/payments/sslcommerz/success')->assertStatus(405);
+        $this->assertGuest();
     }
 
     public function test_guests_can_still_sign_in_register_and_recover_a_password(): void
@@ -105,6 +124,7 @@ class GuestAccessTest extends TestCase
         return collect(Route::getRoutes()->getRoutes())
             ->reject(fn (RouteDefinition $route) => in_array($route->uri(), self::FRAMEWORK_URIS, true))
             ->reject(fn (RouteDefinition $route) => in_array($route->getName(), self::PUBLIC_ROUTES, true))
+            ->reject(fn (RouteDefinition $route) => in_array($route->getName(), self::GATEWAY_CALLBACKS, true))
             ->reject(fn (RouteDefinition $route) => in_array($route->uri(), ['login', 'register'], true))
             ->values()->all();
     }

@@ -11,7 +11,8 @@ Contents: [Accounts](#1-accounts) · [Doctor onboarding](#2-doctor-onboarding) �
 [Follow-ups](#11-follow-up-appointments) · [Fees](#12-consultation-fees) · [Waiting list](#13-waiting-list) ·
 [Medical records](#14-medical-records) · [Announcements](#15-announcements-notices) · [Photos](#16-photos) ·
 [Audit log](#17-workspace-audit-log) · [Data isolation](#18-doctor-data-isolation) ·
-[Patient numbers](#19-patient-numbers) · [Prescription pad](#20-prescription-pad)
+[Patient numbers](#19-patient-numbers) · [Prescription pad](#20-prescription-pad) ·
+[Prescriptions](#21-prescriptions) · [Payments](#22-payments)
 
 ---
 
@@ -297,6 +298,92 @@ patients and admins get 403).
   (`x-prescriptions.sheet`) as the print page, with sample content. *Print test page* opens a standalone page with
   sample content marked "Test print, not a prescription", for checking alignment on real paper (scale 100%, no
   browser headers/footers).
-- Phase 2 (planned) uses the same sheet for real prescriptions, with the pad copied into each finalised
-  prescription.
+- Real prescriptions (§21) print on the same sheet, with the pad copied into each finalised prescription.
+
+## 21. Prescriptions
+
+`PrescriptionService`, `Doctor\PrescriptionController`, `PatientPrescriptionController`.
+
+- **Who**: only the doctor writes, finalises, revises and discards (`DoctorAccess::WRITE_PRESCRIPTIONS`).
+  Assistants view and print the doctor's **final** prescriptions inside the workspace
+  (`VIEW_PRESCRIPTIONS`); they never see drafts. Patients view and print their own final prescriptions. Admins have
+  no access yet.
+- **Where**: the appointment page has a *Prescription* panel: *Write prescription* (confirmed or completed
+  appointments only), *Continue writing* for a draft, or *View* / *Print* for the final one. Patients see
+  *Your prescription* on their appointment page.
+- **Writing**: age and sex (pre-filled from the patient's last prescription with this doctor), vitals (BP, pulse,
+  temperature, weight, SpO₂), complaints (C/C), examination (O/E), diagnosis (Dx), investigations (Inv), medicines,
+  advice and next visit. Medicine lines: name as written, dose (morning+noon+night, with one-tap quick doses),
+  when (after/before/with meal, empty stomach, bedtime, when needed), duration (days/weeks/months or "continue")
+  and a note. Empty lines are dropped. The patient's instruction line prints in Bangla, e.g.
+  `১+০+১ · খাবারের পর · ৫ দিন`.
+- **Draft → final**: *Save draft* keeps everything editable (one open draft per appointment). *Finalise* needs at
+  least one medicine or some advice; it assigns `RX-{yymm}-{id}`, records the doctor, copies the pad (and its logo
+  and signature files) into the prescription and writes the audit event `prescription_finalised`. Final
+  prescriptions cannot be edited or deleted.
+- **Revise**: on the current final prescription, starts a new draft (version + 1) with the same content. The
+  current version stays valid until the revision is finalised; then the old one is marked superseded, the patient
+  sees the new number, and opening the old one shows "Your doctor has corrected this prescription".
+- **Printing**: `/…/prescriptions/{prescription}/print` is a standalone page on the pad's paper size; drafts cannot
+  be printed (the on-screen preview shows a DRAFT watermark). Patients can choose "Save as PDF" in the print dialog.
+- **Templates**: on a prescription page the doctor can *Save as template* (diagnosis, investigations, advice, next
+  visit and medicines only, never patient findings). In the writer, *Template → Apply* fills those fields and adds the
+  template's medicines after any already written. *Manage templates* lists and deletes them. Private to the doctor.
+- **Copy last prescription**: on a new prescription, copies the treatment part (medicines, diagnosis, investigations,
+  advice, next visit) of the patient's latest prescription with this doctor; this visit's complaints, findings and
+  vitals stay empty.
+- **Medicine dropdown**: the medicine field is a searchable dropdown of the doctor's medicine list showing the printed
+  name with generic name and company (type a brand, generic or company to filter; arrow keys and Enter to pick). Picking a medicine fills its usual dose, timing and duration into empty fields. A name
+  that is not on the list shows *+ Add "…" to the medicine list*, which saves it (doctor only, from the writer) and
+  picks it. Free text is still accepted, so nothing blocks writing a prescription.
+- **My medicines** (`/doctor/medicines`, and *Medicines* in the assistant workspace): the doctor and their assistants
+  add, edit, search (by name, generic or company) and remove medicines (`DoctorAccess::MANAGE_MEDICINES`). Each
+  medicine has a form (Tablet, Capsule, Syrup, Suspension, Injection, Drops, Cream, Ointment, Gel, Lotion, Inhaler,
+  Spray, Suppository, Sachet, Powder), name, strength, company, optional generic name, and an optional usual dose,
+  timing and duration. The printed name is built from them ("Tab. Napa 500 mg", shown live as "Prints as").
+  The list belongs to the doctor; another doctor's list is never visible.
+- **Common medicines**: every doctor starts with 100 common medicines (`CommonMedicines::LIST`, marked *Common*): 55
+  widely used Bangladeshi brands with strength, generic and manufacturer, and 45 generics without a manufacturer. *Remove all common medicines* deletes the unedited ones in one step; *Add the (missing) common
+  medicines* puts them back. Editing a common medicine makes it the doctor's own. The list was written from general
+  knowledge, not a drug database: doctors should check it against their practice.
+- **Prescription ready**: finalising records a `prescription_ready` email (and SMS if opted in) to the patient in the
+  same transaction. It says where to find the prescription and never contains medicines, diagnosis or advice. It is
+  skipped if a newer version replaced the prescription before sending, and for walk-in patients without email.
+- **Admins** see every final prescription (read only) under *Prescriptions*, searchable by Rx number, patient, patient
+  ID or doctor.
+- Not yet: a QR or public verification link on the printout (it would need a public page, against the "no guest
+  access" rule, and a QR library).
+
+## 22. Payments
+
+`PaymentService`, `Doctor\DoctorPaymentController`, `PatientPaymentController`, `PaymentGatewayCallbackController`,
+`Admin\AdminPaymentController`. Pays the consultation fee stored on the appointment.
+
+- **Rules**: only `confirmed` or `completed` appointments; the amount is always the stored `consultation_fee` (a
+  submitted amount is ignored); a missing fee or a fee of 0 has nothing to pay; at most one payment counts as paid per
+  appointment (generated unique `paid_appointment_id`). A refunded payment no longer counts, so the patient can pay
+  again.
+- **At the counter** (doctor or assistant, `RECORD_PAYMENTS`): the appointment page's *Payment* panel → *Record
+  payment*: method (cash, bKash, Nagad, card, bank transfer), optional transaction id and note. Paid at once, audit
+  event `payment_recorded`.
+- **Online** (patient): when `PAYMENT_DRIVER=sslcommerz` is configured, a confirmed or completed unpaid appointment shows
+  *Pay BDT … online*. The patient needs an email and a Bangladeshi mobile number on their profile. myDoc creates a
+  `pending` payment with a unique `transaction_id`, opens an SSLCommerz session and redirects to its hosted page (bKash,
+  Nagad, Rocket, cards, internet banking). Starting again cancels the previous open attempt.
+- **Gateway callbacks** (`POST /payments/sslcommerz/{success|fail|cancel}` and `/ipn`): run **without session or CSRF**
+  (the gateway posts cross-site; a new session would replace the patient's login cookie) and trust nothing they
+  receive. A success is completed only after the validation API (`val_id`) answers `VALID`/`VALIDATED` with the same
+  `tran_id`; then amount and currency must match and the gateway must not flag it as risky. Otherwise the payment
+  becomes `needs_review`, as does a second payment for an appointment that is already paid. Completion is idempotent
+  (browser return and IPN can both arrive) and writes the system audit event `payment_received`. Fail and cancel mark
+  only an open attempt; a later validated success still completes it. The patient lands back on their appointment,
+  which shows the stored result.
+- **Refunds**: the doctor (`REFUND_PAYMENTS`, not assistants) marks a paid payment refunded with a reason (audit event
+  `payment_refunded`). Admins can mark `paid` or `needs_review` payments refunded. For online payments the money itself
+  must be returned in the SSLCommerz merchant panel; myDoc records it.
+- **Receipts**: printable A5 money receipt `MR-{yymm}-{id}` for staff (workspace), the patient (own) and admins; shows
+  "Refunded" when refunded.
+- **Lists**: *Payments* in the doctor and assistant workspace (today's collection by default, date range and method
+  filters, totals per method); *Admin → Payments* (all payments, totals per status, filters, review queue).
+- Prescriptions and appointments never depend on payment.
 

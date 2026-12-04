@@ -9,12 +9,15 @@ use App\Http\Requests\Doctor\StoreDoctorAppointmentRequest;
 use App\Models\Appointment;
 use App\Models\AppointmentSlot;
 use App\Models\DoctorProfile;
+use App\Models\Payment;
+use App\Models\Prescription;
 use App\Models\User;
 use App\Services\AppointmentBookingService;
 use App\Services\DoctorAccess;
 use App\Services\DoctorAppointmentService;
 use App\Services\DoctorWorkspace;
 use App\Services\PatientAppointmentRules;
+use App\Services\PaymentService;
 use App\Services\WalkInPatientService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -184,7 +187,7 @@ class DoctorAppointmentController extends Controller
         return redirect()->to($this->workspace->url('doctor.schedule'))->with('status', 'Appointment created. It is pending approval until it is confirmed.');
     }
 
-    public function show(Request $request, Appointment $appointment): View
+    public function show(Request $request, Appointment $appointment, PaymentService $paymentService): View
     {
         Gate::authorize('view', $appointment);
         $this->contextFor($request, DoctorAccess::VIEW_APPOINTMENTS, $appointment);
@@ -193,8 +196,31 @@ class DoctorAppointmentController extends Controller
         $canBookFollowUp = $this->workspace->routeAvailable('doctor.appointments.create')
             && $this->access->canActFor($request->user(), $appointment->slot->doctorProfile, DoctorAccess::BOOK_APPOINTMENTS)
             && $this->followUpOriginal($appointment->slot->doctorProfile, $appointment->id) !== null;
+        $canWritePrescription = in_array($appointment->status, Prescription::WRITABLE_APPOINTMENT_STATUSES, true)
+            && $this->access->canActFor($request->user(), $appointment->slot->doctorProfile, DoctorAccess::WRITE_PRESCRIPTIONS);
+        $prescriptions = Prescription::query()
+            ->where('appointment_id', $appointment->id)
+            ->where(fn ($query) => $query->current()->when($canWritePrescription, fn ($drafts) => $drafts->orWhere('status', Prescription::STATUS_DRAFT)))
+            ->get(['id', 'appointment_id', 'status', 'number', 'version', 'revision_of_id', 'finalised_at', 'superseded_at', 'updated_at']);
+        $currentPrescription = $prescriptions->first(fn (Prescription $prescription): bool => $prescription->isFinal());
+        $draftPrescription = $prescriptions->first(fn (Prescription $prescription): bool => $prescription->isDraft());
 
-        return view('doctor.appointments.show', compact('appointment', 'canStart', 'canBookFollowUp'));
+        $doctorProfile = $appointment->slot->doctorProfile;
+        $canViewPayments = $this->access->canActFor($request->user(), $doctorProfile, DoctorAccess::VIEW_PAYMENTS);
+        $payments = $canViewPayments
+            ? Payment::query()->where('appointment_id', $appointment->id)->whereNotIn('status', [Payment::STATUS_PENDING, Payment::STATUS_CANCELLED])->with('recorder:id,name')->latest()->latest('id')->get()
+            : collect();
+        [$amountDue, $notPayableReason] = $paymentService->amountDue($appointment);
+
+        return view('doctor.appointments.show', [
+            ...compact('appointment', 'canStart', 'canBookFollowUp', 'canWritePrescription', 'currentPrescription', 'draftPrescription'),
+            'canViewPayments' => $canViewPayments,
+            'payments' => $payments,
+            'amountDue' => $amountDue,
+            'notPayableReason' => $notPayableReason,
+            'canRecordPayment' => $amountDue !== null && $this->access->canActFor($request->user(), $doctorProfile, DoctorAccess::RECORD_PAYMENTS),
+            'canRefundPayments' => $this->access->canActFor($request->user(), $doctorProfile, DoctorAccess::REFUND_PAYMENTS),
+        ]);
     }
 
     public function confirm(Request $request, Appointment $appointment, DoctorAppointmentService $service): RedirectResponse

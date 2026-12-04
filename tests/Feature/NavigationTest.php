@@ -59,11 +59,13 @@ class NavigationTest extends TestCase
             'Appointments' => route('doctor.appointments.index'),
             'Schedule' => route('doctor.schedule'),
             'Patients' => route('doctor.patients.index'),
+            'Payments' => route('doctor.payments.index'),
             'Medical records' => route('doctor.medical-records.index'),
             'Announcements' => route('doctor.announcements.index'),
             'Assistants' => route('doctor.assistants.index'),
             'Profile' => route('doctor.profile'),
             'Prescription pad' => route('doctor.prescription-pad.edit'),
+            'My medicines' => route('doctor.medicines.index'),
             'Settings' => route('doctor.settings'),
         ], $this->navLinks($response));
         $this->assertSame(['Medical records'], $this->activeLinks($response));
@@ -86,6 +88,8 @@ class NavigationTest extends TestCase
             'Assistants' => route('admin.assistants.index'),
             'Waiting lists' => route('admin.waitlist.index'),
             'Medical records' => route('admin.medical-documents.index'),
+            'Prescriptions' => route('admin.prescriptions.index'),
+            'Payments' => route('admin.payments.index'),
             'Specialties' => route('admin.specialties.index'),
             'Delivery issues' => route('admin.sms-issues.index'),
             'Profile' => route('admin.profile'),

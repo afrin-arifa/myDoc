@@ -1,8 +1,8 @@
 # Route Map
 
-All routes are in [routes/web.php](../routes/web.php). Generated from `php artisan route:list --except-vendor` (172 routes, plus the `/up` health check). Regenerate this file when routes change.
+All routes are in [routes/web.php](../routes/web.php). Generated from `php artisan route:list --except-vendor` (216 routes, including the `/up` health check). Regenerate this file when routes change.
 
-- Every route also runs the `web` group: security headers, numbered-URL redirect, the one-time-password gate and session/password binding.
+- Every route also runs the `web` group: security headers, numbered-URL redirect, the one-time-password gate and session/password binding (except the payment gateway callbacks, which run without session and CSRF).
 - Parameters such as `{appointment}` take the 7-letter URL code (old numeric ids still work); `{doctor}` on `/doctors/...` takes the doctor's slug.
 - The assistant workspace repeats most doctor routes under `/assistant/doctors/{doctorProfile}/...` using the same controllers.
 
@@ -27,6 +27,13 @@ All routes are in [routes/web.php](../routes/web.php). Generated from `php artis
 | GET | `/reset-password/{token}` | password.reset | `Auth\NewPasswordController@create` | guest |
 | GET | `/set-password` | password.first | `Auth\FirstPasswordController@edit` | auth |
 | PUT | `/set-password` | password.first.update | `Auth\FirstPasswordController@update` | auth |
+
+## Payment gateway callbacks (no session, no CSRF; see FEATURES §22)
+
+| Method | URI | Name | Action | Middleware |
+|---|---|---|---|---|
+| POST | `/payments/sslcommerz/ipn` | payments.gateway.ipn | `PaymentGatewayCallbackController@ipn` | throttle:60,1 |
+| POST | `/payments/sslcommerz/{result}` | payments.gateway.return | `PaymentGatewayCallbackController@return` | throttle:60,1 |
 
 ## Shared (any signed-in role, checked by policies)
 
@@ -55,10 +62,14 @@ All routes are in [routes/web.php](../routes/web.php). Generated from `php artis
 | POST | `/patient/announcements/{announcement}/dismiss` | patient.announcements.dismiss | `PatientAnnouncementController@dismiss` | auth, role:patient |
 | GET | `/patient/appointments` | patient.appointments.index | `AppointmentController@index` | auth, role:patient |
 | GET | `/patient/appointments/{appointment}` | patient.appointments.show | `AppointmentController@show` | auth, role:patient |
+| POST | `/patient/appointments/{appointment}/pay` | patient.payments.start | `PatientPaymentController@start` | auth, role:patient, throttle:10,1 |
 | GET | `/patient/dashboard` | patient.dashboard | `AppointmentController@index` | auth, role:patient |
 | GET | `/patient/documents` | patient.documents.index | `MedicalDocumentController@index` | auth, role:patient |
 | POST | `/patient/documents` | patient.documents.store | `MedicalDocumentController@store` | auth, role:patient, throttle:20,1 |
 | GET | `/patient/notices` | patient.announcements.index | `PatientAnnouncementController@index` | auth, role:patient |
+| GET | `/patient/payments/{payment}/receipt` | patient.payments.receipt | `PatientPaymentController@receipt` | auth, role:patient |
+| GET | `/patient/prescriptions/{prescription}` | patient.prescriptions.show | `PatientPrescriptionController@show` | auth, role:patient |
+| GET | `/patient/prescriptions/{prescription}/print` | patient.prescriptions.print | `PatientPrescriptionController@print` | auth, role:patient |
 | GET | `/patient/profile` | patient.profile | `ProfileController@patient` | auth, role:patient |
 | PUT | `/patient/profile` | patient.profile.update | `ProfileController@updatePatient` | auth, role:patient |
 | GET | `/patient/waitlist` | patient.waitlist.index | `PatientWaitlistController@index` | auth, role:patient |
@@ -83,6 +94,9 @@ All routes are in [routes/web.php](../routes/web.php). Generated from `php artis
 | POST | `/doctor/appointments/{appointment}/cancel` | doctor.appointments.cancel | `Doctor\DoctorAppointmentController@cancel` | auth, role:doctor |
 | POST | `/doctor/appointments/{appointment}/complete` | doctor.appointments.complete | `Doctor\DoctorAppointmentController@complete` | auth, role:doctor |
 | POST | `/doctor/appointments/{appointment}/confirm` | doctor.appointments.confirm | `Doctor\DoctorAppointmentController@confirm` | auth, role:doctor |
+| POST | `/doctor/appointments/{appointment}/payments` | doctor.payments.store | `Doctor\DoctorPaymentController@store` | auth, role:doctor, throttle:30,1 |
+| POST | `/doctor/appointments/{appointment}/prescription` | doctor.prescriptions.store | `Doctor\PrescriptionController@store` | auth, role:doctor, throttle:60,1 |
+| GET | `/doctor/appointments/{appointment}/prescription/create` | doctor.prescriptions.create | `Doctor\PrescriptionController@create` | auth, role:doctor |
 | POST | `/doctor/appointments/{appointment}/reject` | doctor.appointments.reject | `Doctor\DoctorAppointmentController@reject` | auth, role:doctor |
 | GET | `/doctor/appointments/{appointment}/reschedule` | doctor.appointments.reschedule | `Doctor\DoctorAppointmentController@rescheduleForm` | auth, role:doctor |
 | POST | `/doctor/appointments/{appointment}/reschedule` | doctor.appointments.reschedule.store | `Doctor\DoctorAppointmentController@reschedule` | auth, role:doctor |
@@ -106,6 +120,21 @@ All routes are in [routes/web.php](../routes/web.php). Generated from `php artis
 | GET | `/doctor/patients/create` | doctor.patients.create | `Doctor\DoctorPatientController@create` | auth, role:doctor |
 | GET | `/doctor/patients/search` | doctor.patients.search | `Doctor\DoctorAppointmentController@searchPatients` | auth, role:doctor, throttle:60,1 |
 | POST | `/doctor/patients/{patient}/one-time-password` | doctor.patients.password | `Doctor\DoctorPatientController@issuePassword` | auth, role:doctor, throttle:20,1 |
+| GET | `/doctor/payments` | doctor.payments.index | `Doctor\DoctorPaymentController@index` | auth, role:doctor |
+| GET | `/doctor/payments/{payment}/receipt` | doctor.payments.receipt | `Doctor\DoctorPaymentController@receipt` | auth, role:doctor |
+| POST | `/doctor/payments/{payment}/refund` | doctor.payments.refund | `Doctor\DoctorPaymentController@refund` | auth, role:doctor, throttle:30,1 |
+| GET | `/doctor/prescription-pad` | doctor.prescription-pad.edit | `Doctor\PrescriptionPadController@edit` | auth, role:doctor |
+| PUT | `/doctor/prescription-pad` | doctor.prescription-pad.update | `Doctor\PrescriptionPadController@update` | auth, role:doctor |
+| GET | `/doctor/prescription-pad/print` | doctor.prescription-pad.print | `Doctor\PrescriptionPadController@print` | auth, role:doctor |
+| GET | `/doctor/prescription-templates` | doctor.prescription-templates.index | `Doctor\PrescriptionTemplateController@index` | auth, role:doctor |
+| DELETE | `/doctor/prescription-templates/{template}` | doctor.prescription-templates.destroy | `Doctor\PrescriptionTemplateController@destroy` | auth, role:doctor |
+| GET | `/doctor/prescriptions/{prescription}` | doctor.prescriptions.show | `Doctor\PrescriptionController@show` | auth, role:doctor |
+| PUT | `/doctor/prescriptions/{prescription}` | doctor.prescriptions.update | `Doctor\PrescriptionController@update` | auth, role:doctor, throttle:60,1 |
+| DELETE | `/doctor/prescriptions/{prescription}` | doctor.prescriptions.destroy | `Doctor\PrescriptionController@destroy` | auth, role:doctor |
+| GET | `/doctor/prescriptions/{prescription}/edit` | doctor.prescriptions.edit | `Doctor\PrescriptionController@edit` | auth, role:doctor |
+| GET | `/doctor/prescriptions/{prescription}/print` | doctor.prescriptions.print | `Doctor\PrescriptionController@print` | auth, role:doctor |
+| POST | `/doctor/prescriptions/{prescription}/revise` | doctor.prescriptions.revise | `Doctor\PrescriptionController@revise` | auth, role:doctor |
+| POST | `/doctor/prescriptions/{prescription}/template` | doctor.prescription-templates.store | `Doctor\PrescriptionTemplateController@store` | auth, role:doctor, throttle:20,1 |
 | GET | `/doctor/profile` | doctor.profile | `Doctor\DoctorProfileController@profile` | auth, role:doctor |
 | PUT | `/doctor/profile` | doctor.profile.update | `Doctor\DoctorProfileController@update` | auth, role:doctor |
 | GET | `/doctor/schedule` | doctor.schedule | `Doctor\DoctorScheduleController@index` | auth, role:doctor |
@@ -117,9 +146,12 @@ All routes are in [routes/web.php](../routes/web.php). Generated from `php artis
 | POST | `/doctor/waitlist/entries/{entry}/offer` | doctor.waitlist.offer | `Doctor\DoctorWaitlistController@offer` | auth, role:doctor |
 | POST | `/doctor/waitlist/offers/{offer}/withdraw` | doctor.waitlist.withdraw | `Doctor\DoctorWaitlistController@withdraw` | auth, role:doctor |
 | PATCH | `/doctor/waitlist/settings` | doctor.waitlist.settings | `Doctor\DoctorWaitlistController@updateSettings` | auth, role:doctor |
-| GET | `/doctor/prescription-pad` | doctor.prescription-pad.edit | `Doctor\PrescriptionPadController@edit` | auth, role:doctor |
-| PUT | `/doctor/prescription-pad` | doctor.prescription-pad.update | `Doctor\PrescriptionPadController@update` | auth, role:doctor |
-| GET | `/doctor/prescription-pad/print` | doctor.prescription-pad.print | `Doctor\PrescriptionPadController@print` | auth, role:doctor |
+| GET | `/doctor/medicines` | doctor.medicines.index | `Doctor\DoctorMedicineController@index` | auth, role:doctor |
+| POST | `/doctor/medicines` | doctor.medicines.store | `Doctor\DoctorMedicineController@store` | auth, role:doctor, throttle:60,1 |
+| PATCH | `/doctor/medicines/{medicine}` | doctor.medicines.update | `Doctor\DoctorMedicineController@update` | auth, role:doctor, throttle:60,1 |
+| DELETE | `/doctor/medicines/{medicine}` | doctor.medicines.destroy | `Doctor\DoctorMedicineController@destroy` | auth, role:doctor |
+| POST | `/doctor/medicines/common/remove` | doctor.medicines.common.remove | `Doctor\DoctorMedicineController@removeCommon` | auth, role:doctor, throttle:10,1 |
+| POST | `/doctor/medicines/common/restore` | doctor.medicines.common.restore | `Doctor\DoctorMedicineController@restoreCommon` | auth, role:doctor, throttle:10,1 |
 
 ## Doctor Assistant (`role:assistant`; workspace routes add `works-for-doctor`)
 
@@ -139,6 +171,7 @@ All routes are in [routes/web.php](../routes/web.php). Generated from `php artis
 | GET | `/assistant/doctors/{doctorProfile}/appointments/{appointment}` | assistant.workspace.appointments.show | `Doctor\DoctorAppointmentController@show` | auth, role:assistant, works-for-doctor |
 | POST | `/assistant/doctors/{doctorProfile}/appointments/{appointment}/cancel` | assistant.workspace.appointments.cancel | `Doctor\DoctorAppointmentController@cancel` | auth, role:assistant, works-for-doctor |
 | POST | `/assistant/doctors/{doctorProfile}/appointments/{appointment}/confirm` | assistant.workspace.appointments.confirm | `Doctor\DoctorAppointmentController@confirm` | auth, role:assistant, works-for-doctor |
+| POST | `/assistant/doctors/{doctorProfile}/appointments/{appointment}/payments` | assistant.workspace.payments.store | `Doctor\DoctorPaymentController@store` | auth, role:assistant, works-for-doctor, throttle:30,1 |
 | POST | `/assistant/doctors/{doctorProfile}/appointments/{appointment}/reject` | assistant.workspace.appointments.reject | `Doctor\DoctorAppointmentController@reject` | auth, role:assistant, works-for-doctor |
 | GET | `/assistant/doctors/{doctorProfile}/appointments/{appointment}/reschedule` | assistant.workspace.appointments.reschedule | `Doctor\DoctorAppointmentController@rescheduleForm` | auth, role:assistant, works-for-doctor |
 | POST | `/assistant/doctors/{doctorProfile}/appointments/{appointment}/reschedule` | assistant.workspace.appointments.reschedule.store | `Doctor\DoctorAppointmentController@reschedule` | auth, role:assistant, works-for-doctor |
@@ -159,6 +192,10 @@ All routes are in [routes/web.php](../routes/web.php). Generated from `php artis
 | GET | `/assistant/doctors/{doctorProfile}/patients/create` | assistant.workspace.patients.create | `Doctor\DoctorPatientController@create` | auth, role:assistant, works-for-doctor |
 | GET | `/assistant/doctors/{doctorProfile}/patients/search` | assistant.workspace.patients.search | `Doctor\DoctorAppointmentController@searchPatients` | auth, role:assistant, works-for-doctor, throttle:60,1 |
 | POST | `/assistant/doctors/{doctorProfile}/patients/{patient}/one-time-password` | assistant.workspace.patients.password | `Doctor\DoctorPatientController@issuePassword` | auth, role:assistant, works-for-doctor, throttle:20,1 |
+| GET | `/assistant/doctors/{doctorProfile}/payments` | assistant.workspace.payments.index | `Doctor\DoctorPaymentController@index` | auth, role:assistant, works-for-doctor |
+| GET | `/assistant/doctors/{doctorProfile}/payments/{payment}/receipt` | assistant.workspace.payments.receipt | `Doctor\DoctorPaymentController@receipt` | auth, role:assistant, works-for-doctor |
+| GET | `/assistant/doctors/{doctorProfile}/prescriptions/{prescription}` | assistant.workspace.prescriptions.show | `Doctor\PrescriptionController@show` | auth, role:assistant, works-for-doctor |
+| GET | `/assistant/doctors/{doctorProfile}/prescriptions/{prescription}/print` | assistant.workspace.prescriptions.print | `Doctor\PrescriptionController@print` | auth, role:assistant, works-for-doctor |
 | GET | `/assistant/doctors/{doctorProfile}/schedule` | assistant.workspace.schedule | `Doctor\DoctorScheduleController@index` | auth, role:assistant, works-for-doctor |
 | POST | `/assistant/doctors/{doctorProfile}/slots/generate` | assistant.workspace.slots.generate | `Doctor\DoctorSlotController@store` | auth, role:assistant, works-for-doctor |
 | POST | `/assistant/doctors/{doctorProfile}/slots/preview` | assistant.workspace.slots.preview | `Doctor\DoctorSlotController@preview` | auth, role:assistant, works-for-doctor |
@@ -167,6 +204,12 @@ All routes are in [routes/web.php](../routes/web.php). Generated from `php artis
 | POST | `/assistant/doctors/{doctorProfile}/waitlist/entries/{entry}/offer` | assistant.workspace.waitlist.offer | `Doctor\DoctorWaitlistController@offer` | auth, role:assistant, works-for-doctor |
 | POST | `/assistant/doctors/{doctorProfile}/waitlist/offers/{offer}/withdraw` | assistant.workspace.waitlist.withdraw | `Doctor\DoctorWaitlistController@withdraw` | auth, role:assistant, works-for-doctor |
 | PATCH | `/assistant/doctors/{doctorProfile}/waitlist/settings` | assistant.workspace.waitlist.settings | `Doctor\DoctorWaitlistController@updateSettings` | auth, role:assistant, works-for-doctor |
+| GET | `/assistant/doctors/{doctorProfile}/medicines` | assistant.workspace.medicines.index | `Doctor\DoctorMedicineController@index` | auth, role:assistant, works-for-doctor |
+| POST | `/assistant/doctors/{doctorProfile}/medicines` | assistant.workspace.medicines.store | `Doctor\DoctorMedicineController@store` | auth, role:assistant, works-for-doctor, throttle:60,1 |
+| PATCH | `/assistant/doctors/{doctorProfile}/medicines/{medicine}` | assistant.workspace.medicines.update | `Doctor\DoctorMedicineController@update` | auth, role:assistant, works-for-doctor, throttle:60,1 |
+| DELETE | `/assistant/doctors/{doctorProfile}/medicines/{medicine}` | assistant.workspace.medicines.destroy | `Doctor\DoctorMedicineController@destroy` | auth, role:assistant, works-for-doctor |
+| POST | `/assistant/doctors/{doctorProfile}/medicines/common/remove` | assistant.workspace.medicines.common.remove | `Doctor\DoctorMedicineController@removeCommon` | auth, role:assistant, works-for-doctor, throttle:10,1 |
+| POST | `/assistant/doctors/{doctorProfile}/medicines/common/restore` | assistant.workspace.medicines.common.restore | `Doctor\DoctorMedicineController@restoreCommon` | auth, role:assistant, works-for-doctor, throttle:10,1 |
 
 ## Admin (`role:admin`)
 
@@ -195,6 +238,12 @@ All routes are in [routes/web.php](../routes/web.php). Generated from `php artis
 | PATCH | `/admin/doctors/{doctor}/status` | admin.doctors.status | `Admin\AdminDoctorController@updateStatus` | auth, role:admin |
 | GET | `/admin/medical-documents` | admin.medical-documents.index | `Admin\AdminMedicalDocumentController@index` | auth, role:admin |
 | GET | `/admin/medical-documents/{document}` | admin.medical-documents.show | `Admin\AdminMedicalDocumentController@show` | auth, role:admin |
+| GET | `/admin/payments` | admin.payments.index | `Admin\AdminPaymentController@index` | auth, role:admin |
+| GET | `/admin/payments/{payment}/receipt` | admin.payments.receipt | `Admin\AdminPaymentController@receipt` | auth, role:admin |
+| POST | `/admin/payments/{payment}/refund` | admin.payments.refund | `Admin\AdminPaymentController@refund` | auth, role:admin, throttle:30,1 |
+| GET | `/admin/prescriptions` | admin.prescriptions.index | `Admin\AdminPrescriptionController@index` | auth, role:admin |
+| GET | `/admin/prescriptions/{prescription}` | admin.prescriptions.show | `Admin\AdminPrescriptionController@show` | auth, role:admin |
+| GET | `/admin/prescriptions/{prescription}/print` | admin.prescriptions.print | `Admin\AdminPrescriptionController@print` | auth, role:admin |
 | GET | `/admin/profile` | admin.profile | `ProfileController@admin` | auth, role:admin |
 | PUT | `/admin/profile` | admin.profile.update | `ProfileController@updateAdmin` | auth, role:admin |
 | GET | `/admin/sms-issues` | admin.sms-issues.index | `Admin\AdminSmsIssueController@index` | auth, role:admin |

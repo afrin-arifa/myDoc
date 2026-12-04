@@ -39,7 +39,7 @@ doctors) and **admin**. Server-rendered Laravel + Blade; no API, no SPA.
 
 ```bash
 composer run dev                              # server + queue + scheduler + logs + Vite
-php artisan test --compact                    # full suite (760 tests)
+php artisan test --compact                    # full suite (805 tests)
 php artisan test --compact --filter=Name      # narrow run
 vendor/bin/pint --dirty --format agent        # format changed PHP (required after PHP edits)
 npm run build                                 # rebuild assets (needed if a view change "does not show")
@@ -109,6 +109,13 @@ components in `resources/views/components/` before writing new markup.
 16. Record notifications with `AppointmentNotificationService` inside the transaction (ledger row in
     `appointment_notifications`); the job sends after commit. Never send appointment mail/SMS directly.
 17. Invitation and password-reset emails are sent immediately (not queued) so raw tokens never enter `jobs`.
+
+### Money
+18a. Payment amounts always come from the appointment's stored `consultation_fee`, never from input. All payment
+     changes go through `PaymentService`.
+18b. Never trust a payment gateway callback. An online payment becomes paid only after the gateway's validation API
+     confirms transaction id, amount and currency. The callback routes run without session/CSRF on purpose.
+18c. Tests must use `FakePaymentGateway`; the container forces the `none` driver in tests.
 
 ### URLs
 18. Generate links with `route()` and pass models (not ids) so `HasUrlKey` codes / doctor slugs are used.

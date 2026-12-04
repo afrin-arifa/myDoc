@@ -63,6 +63,12 @@ class AppointmentNotification extends Model
      */
     public const TYPE_WAITLIST_OFFER = 'waitlist_offer';
 
+    /**
+     * The doctor finalised a prescription for the appointment. Patient only; says where to find it, never what it
+     * contains. context.prescription_id names the version, so a superseded one is not announced.
+     */
+    public const TYPE_PRESCRIPTION_READY = 'prescription_ready';
+
     public const CHANNEL_EMAIL = 'email';
 
     public const CHANNEL_SMS = 'sms';

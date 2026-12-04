@@ -509,6 +509,22 @@ document.querySelectorAll(".modal[data-show-on-load]").forEach((dialog) => Modal
 // Print buttons on printable pages.
 document.querySelectorAll("[data-print-page]").forEach((button) => button.addEventListener("click", () => window.print()));
 
+// Prescription pages shown on screen: the real-size page scaled down to fit its container.
+const fitRxPreview = (container) => {
+    const sheet = container.querySelector("[data-rx-sheet]");
+    if (!sheet) {
+        return;
+    }
+    const scale = Math.min(1, (container.clientWidth - 24) / sheet.offsetWidth);
+    sheet.style.setProperty("--rx-scale", scale.toFixed(4));
+    container.style.height = `${Math.ceil(sheet.offsetHeight * scale) + 24}px`;
+};
+const rxPreviews = document.querySelectorAll("[data-rx-preview]");
+const fitAllRxPreviews = () => rxPreviews.forEach(fitRxPreview);
+rxPreviews.forEach((container) => container.querySelectorAll("img").forEach((image) => image.addEventListener("load", () => fitRxPreview(container))));
+window.addEventListener("resize", fitAllRxPreviews);
+fitAllRxPreviews();
+
 // Prescription pad settings: keep the preview page in step with the form, scaled to fit its panel.
 const prescriptionPadForm = document.querySelector("[data-rx-pad-form]");
 const prescriptionPreview = document.querySelector("[data-rx-preview]");
@@ -516,12 +532,7 @@ if (prescriptionPadForm && prescriptionPreview) {
     const sheet = prescriptionPreview.querySelector("[data-rx-sheet]");
     const field = (name) => prescriptionPadForm.querySelector(`[data-rx-input="${name}"]:checked, [data-rx-input="${name}"]:not([type="radio"])`);
 
-    const fitPreview = () => {
-        const available = prescriptionPreview.clientWidth - 24;
-        const scale = Math.min(1, available / sheet.offsetWidth);
-        sheet.style.setProperty("--rx-scale", scale.toFixed(4));
-        prescriptionPreview.style.height = `${Math.ceil(sheet.offsetHeight * scale) + 24}px`;
-    };
+    const fitPreview = () => fitRxPreview(prescriptionPreview);
 
     const renderHeader = (side) => {
         const block = sheet.querySelector(`[data-rx-header="${side}"]`);
@@ -588,7 +599,306 @@ if (prescriptionPadForm && prescriptionPreview) {
 
     prescriptionPadForm.addEventListener("input", render);
     prescriptionPadForm.addEventListener("change", render);
-    window.addEventListener("resize", fitPreview);
-    sheet.querySelectorAll("img").forEach((image) => image.addEventListener("load", fitPreview));
     render();
 }
+
+// Prescription writer: add and remove medicine lines, and fill the dose of the line being edited with one tap.
+const rxWriter = document.querySelector("[data-rx-writer]");
+if (rxWriter) {
+    const itemList = rxWriter.querySelector("[data-rx-items]");
+    const template = rxWriter.querySelector("[data-rx-item-template]");
+    let nextIndex = Number(itemList.dataset.nextIndex) || itemList.children.length;
+    let activeItem = itemList.querySelector("[data-rx-item]");
+
+    const addItem = (values = null) => {
+        const fragment = template.content.cloneNode(true);
+        fragment.querySelectorAll("[name], [id], label[for]").forEach((element) => {
+            ["name", "id", "for"].forEach((attribute) => {
+                if (element.hasAttribute(attribute)) {
+                    element.setAttribute(attribute, element.getAttribute(attribute).replaceAll("__INDEX__", String(nextIndex)));
+                }
+            });
+        });
+        nextIndex += 1;
+        const item = fragment.querySelector("[data-rx-item]");
+        if (values) {
+            item.querySelectorAll("[data-rx-field]").forEach((field) => {
+                field.value = values[field.dataset.rxField] ?? (field.dataset.rxField === "duration_unit" ? "days" : "");
+            });
+        }
+        itemList.append(fragment);
+        activeItem = item;
+        if (!values) {
+            item.querySelector("input")?.focus();
+        }
+    };
+
+    rxWriter.querySelector("[data-rx-add-item]")?.addEventListener("click", () => addItem());
+
+    // Templates: fill the treatment fields and add the template's medicines after any already written.
+    const templates = JSON.parse(rxWriter.querySelector("[data-rx-templates]")?.textContent || "{}");
+    // The picker sits in the page header, outside the form.
+    document.querySelector("[data-rx-apply-template]")?.addEventListener("click", () => {
+        const chosen = templates[document.querySelector("[data-rx-template-select]").value];
+        if (!chosen) {
+            return;
+        }
+        ["diagnosis", "investigations", "advice", "next_visit"].forEach((name) => {
+            const field = rxWriter.querySelector(`#${name}`);
+            if (field && chosen[name]) {
+                field.value = chosen[name];
+            }
+        });
+        itemList.querySelectorAll("[data-rx-item]").forEach((item) => {
+            if (item.querySelector("[data-rx-field='medicine']").value.trim() === "") {
+                item.remove();
+            }
+        });
+        (chosen.items ?? []).forEach((values) => addItem(values));
+        if (!itemList.querySelector("[data-rx-item]")) {
+            addItem();
+        }
+        activeItem = itemList.querySelector("[data-rx-item]");
+    });
+
+    const intent = rxWriter.querySelector("[data-rx-intent]");
+    rxWriter.querySelectorAll("[data-rx-intent-value]").forEach((button) => {
+        button.addEventListener("click", () => { intent.value = button.dataset.rxIntentValue; });
+    });
+
+    itemList.addEventListener("click", (event) => {
+        const remove = event.target.closest("[data-rx-remove-item]");
+        if (!remove) {
+            return;
+        }
+        const item = remove.closest("[data-rx-item]");
+        if (itemList.querySelectorAll("[data-rx-item]").length === 1) {
+            item.querySelectorAll("input").forEach((input) => { input.value = ""; });
+            item.querySelectorAll("select").forEach((select) => { select.selectedIndex = 0; });
+            return;
+        }
+        item.remove();
+        activeItem = itemList.querySelector("[data-rx-item]");
+    });
+
+    itemList.addEventListener("focusin", (event) => {
+        activeItem = event.target.closest("[data-rx-item]") ?? activeItem;
+    });
+
+    // Medicine dropdown: the doctor's own list, filtered as they type, with "Add to the medicine list" for a new name.
+    const medicines = JSON.parse(rxWriter.querySelector("[data-rx-medicines]")?.textContent || "[]");
+    const addMedicineUrl = rxWriter.dataset.rxMedicineAddUrl;
+    const csrfToken = rxWriter.querySelector("input[name='_token']")?.value;
+    const MAX_OPTIONS = 50;
+
+    const pickerParts = (input) => {
+        const picker = input.closest(".rx-medicine-picker");
+        return { picker, list: picker.querySelector("[data-rx-medicine-list]"), error: picker.querySelector("[data-rx-medicine-error]") };
+    };
+
+    const closeList = (input) => {
+        const { list } = pickerParts(input);
+        list.hidden = true;
+        input.setAttribute("aria-expanded", "false");
+        input.removeAttribute("aria-activedescendant");
+    };
+
+    const renderList = (input) => {
+        const { list } = pickerParts(input);
+        const query = input.value.trim().toLowerCase();
+        const matches = medicines
+            .filter((medicine) => `${medicine.name} ${medicine.details ?? ""}`.toLowerCase().includes(query))
+            .slice(0, MAX_OPTIONS);
+        const exact = medicines.some((medicine) => medicine.name.toLowerCase() === query);
+        list.replaceChildren();
+
+        matches.forEach((medicine, index) => {
+            const option = document.createElement("li");
+            option.id = `${list.id}-option-${index}`;
+            option.setAttribute("role", "option");
+            option.dataset.medicineName = medicine.name;
+            const label = document.createElement("div");
+            label.textContent = medicine.name;
+            if (medicine.details) {
+                const details = document.createElement("small");
+                details.textContent = medicine.details;
+                label.append(details);
+            }
+            option.append(label);
+            if (medicine.dose) {
+                const hint = document.createElement("span");
+                hint.textContent = medicine.dose;
+                option.append(hint);
+            }
+            list.append(option);
+        });
+
+        if (query !== "" && !exact) {
+            const add = document.createElement("li");
+            add.id = `${list.id}-option-add`;
+            add.setAttribute("role", "option");
+            add.dataset.addMedicine = input.value.trim();
+            add.className = "rx-medicine-picker__add";
+            add.textContent = `+ Add “${input.value.trim()}” to the medicine list`;
+            list.append(add);
+        }
+
+        if (list.children.length === 0) {
+            const empty = document.createElement("li");
+            empty.className = "rx-medicine-picker__empty";
+            empty.textContent = "No medicines on your list yet. Type a name to add one.";
+            list.append(empty);
+        }
+
+        list.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+    };
+
+    const setActive = (input, option) => {
+        const { list } = pickerParts(input);
+        list.querySelectorAll("[role='option']").forEach((item) => item.classList.toggle("is-active", item === option));
+        if (option) {
+            input.setAttribute("aria-activedescendant", option.id);
+            option.scrollIntoView({ block: "nearest" });
+        }
+    };
+
+    const chooseMedicine = (input, medicine) => {
+        input.value = medicine.name;
+        const item = input.closest("[data-rx-item]");
+        const field = (name) => item.querySelector(`[data-rx-field='${name}']`);
+        if (medicine.dose && field("dose").value === "") {
+            field("dose").value = medicine.dose;
+        }
+        if (medicine.timing && field("timing").value === "") {
+            field("timing").value = medicine.timing;
+        }
+        if ((medicine.duration_value || medicine.duration_unit) && field("duration_value").value === "") {
+            field("duration_value").value = medicine.duration_value ?? "";
+            if (medicine.duration_unit) {
+                field("duration_unit").value = medicine.duration_unit;
+            }
+        }
+        closeList(input);
+    };
+
+    const addMedicine = async (input, name) => {
+        const { error } = pickerParts(input);
+        error.hidden = true;
+        try {
+            const response = await fetch(addMedicineUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-TOKEN": csrfToken },
+                body: JSON.stringify({ name }),
+            });
+            const body = await response.json();
+            if (!response.ok) {
+                error.textContent = body.errors?.name?.[0] ?? body.message ?? "This medicine could not be added.";
+                error.hidden = false;
+                return;
+            }
+            medicines.push(body.medicine);
+            medicines.sort((first, second) => first.name.localeCompare(second.name));
+            chooseMedicine(input, body.medicine);
+        } catch {
+            error.textContent = "This medicine could not be added. Check your connection and try again.";
+            error.hidden = false;
+        }
+    };
+
+    const chooseOption = (input, option) => {
+        if (option?.dataset.addMedicine) {
+            addMedicine(input, option.dataset.addMedicine);
+        } else if (option?.dataset.medicineName) {
+            chooseMedicine(input, medicines.find((medicine) => medicine.name === option.dataset.medicineName));
+        }
+    };
+
+    itemList.addEventListener("focusin", (event) => {
+        if (event.target.matches("[data-rx-medicine-input]")) {
+            renderList(event.target);
+        }
+    });
+    itemList.addEventListener("input", (event) => {
+        if (event.target.matches("[data-rx-medicine-input]")) {
+            pickerParts(event.target).error.hidden = true;
+            renderList(event.target);
+        }
+    });
+    itemList.addEventListener("focusout", (event) => {
+        if (event.target.matches("[data-rx-medicine-input]")) {
+            closeList(event.target);
+        }
+    });
+    itemList.addEventListener("keydown", (event) => {
+        const input = event.target;
+        if (!input.matches("[data-rx-medicine-input]")) {
+            return;
+        }
+        const { list } = pickerParts(input);
+        const options = [...list.querySelectorAll("[role='option']")];
+        const current = list.querySelector(".is-active");
+        const index = options.indexOf(current);
+
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            if (list.hidden) {
+                renderList(input);
+            }
+            const next = event.key === "ArrowDown" ? Math.min(index + 1, options.length - 1) : Math.max(index - 1, 0);
+            setActive(input, options[next]);
+        } else if (event.key === "Enter" && !list.hidden && current) {
+            event.preventDefault();
+            chooseOption(input, current);
+        } else if (event.key === "Escape" && !list.hidden) {
+            event.preventDefault();
+            closeList(input);
+        }
+    });
+    // Choose on mousedown so the input does not lose focus (and close the list) before the click lands.
+    itemList.addEventListener("mousedown", (event) => {
+        const option = event.target.closest(".rx-medicine-picker__list [role='option']");
+        if (option) {
+            event.preventDefault();
+            chooseOption(option.closest(".rx-medicine-picker").querySelector("[data-rx-medicine-input]"), option);
+        }
+    });
+
+    rxWriter.querySelectorAll("[data-rx-quick-dose]").forEach((button) => {
+        button.addEventListener("click", () => {
+            const dose = activeItem?.querySelector("[data-rx-dose]");
+            if (dose) {
+                dose.value = button.dataset.rxQuickDose;
+                dose.focus();
+            }
+        });
+    });
+}
+
+// Submit buttons that need a confirmation of their own (the form's other buttons do not).
+document.querySelectorAll("button[data-confirm-submit]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+        if (!window.confirm(button.dataset.confirmSubmit)) {
+            event.preventDefault();
+        }
+    });
+});
+
+// "My medicines": the edit form of a medicine opens under it.
+document.querySelectorAll(".medicine-list__edit").forEach((toggle) => {
+    toggle.addEventListener("toggle", () => {
+        toggle.closest("li").querySelector("[data-medicine-edit-form]").hidden = !toggle.open;
+    });
+});
+
+// Medicine forms show the printed name as it is typed: "Tab." + name + strength.
+document.querySelectorAll("[data-medicine-form]").forEach((form) => {
+    const preview = form.querySelector("[data-medicine-preview]");
+    const update = () => {
+        const select = form.querySelector("[name='form']");
+        const parts = [select.selectedOptions[0]?.dataset.print, form.querySelector("[name='name']").value, form.querySelector("[name='strength']").value];
+        preview.textContent = parts.map((part) => (part ?? "").trim()).filter((part) => part !== "").join(" ") || "—";
+    };
+    form.querySelectorAll("[data-medicine-preview-field]").forEach((field) => field.addEventListener("input", update));
+    update();
+});

@@ -67,6 +67,24 @@ class DoctorAccess
     /** Post and remove announcements for the doctor's own patients. */
     public const MANAGE_ANNOUNCEMENTS = 'manage_announcements';
 
+    /** Write, finalise and revise prescriptions. Doctors only: a prescription is the doctor's clinical decision. */
+    public const WRITE_PRESCRIPTIONS = 'write_prescriptions';
+
+    /** View and print the doctor's final prescriptions. */
+    public const VIEW_PRESCRIPTIONS = 'view_prescriptions';
+
+    /** See the doctor's payments and receipts. */
+    public const VIEW_PAYMENTS = 'view_payments';
+
+    /** Record a consultation fee paid at the clinic counter. */
+    public const RECORD_PAYMENTS = 'record_payments';
+
+    /** Mark a payment refunded. Doctors only: giving money back is the doctor's decision. */
+    public const REFUND_PAYMENTS = 'refund_payments';
+
+    /** Keep the doctor's medicine list used by the prescription writer. */
+    public const MANAGE_MEDICINES = 'manage_medicines';
+
     /**
      * Every ability this service knows. Checking any other name is a programming error and is always denied.
      *
@@ -78,7 +96,8 @@ class DoctorAccess
         self::MANAGE_SCHEDULE, self::MANAGE_SLOTS, self::VIEW_PATIENTS, self::VIEW_MEDICAL_DOCUMENTS,
         self::PREVIEW_MEDICAL_DOCUMENTS, self::DOWNLOAD_MEDICAL_DOCUMENTS, self::UPLOAD_MEDICAL_DOCUMENTS,
         self::DELETE_MEDICAL_DOCUMENTS, self::EDIT_DOCTOR_PROFILE, self::MANAGE_DOCTOR_ACCOUNT, self::MANAGE_GOOGLE_CALENDAR,
-        self::REGISTER_PATIENTS, self::MANAGE_ANNOUNCEMENTS,
+        self::REGISTER_PATIENTS, self::MANAGE_ANNOUNCEMENTS, self::WRITE_PRESCRIPTIONS, self::VIEW_PRESCRIPTIONS,
+        self::VIEW_PAYMENTS, self::RECORD_PAYMENTS, self::REFUND_PAYMENTS, self::MANAGE_MEDICINES,
     ];
 
     /**
@@ -93,13 +112,14 @@ class DoctorAccess
         self::RESCHEDULE_APPOINTMENTS, self::CANCEL_APPOINTMENTS, self::START_APPOINTMENTS, self::COMPLETE_APPOINTMENTS, self::MANAGE_SCHEDULE,
         self::MANAGE_SLOTS, self::VIEW_PATIENTS, self::VIEW_MEDICAL_DOCUMENTS, self::PREVIEW_MEDICAL_DOCUMENTS,
         self::DOWNLOAD_MEDICAL_DOCUMENTS, self::EDIT_DOCTOR_PROFILE, self::MANAGE_GOOGLE_CALENDAR,
-        self::REGISTER_PATIENTS, self::MANAGE_ANNOUNCEMENTS,
+        self::REGISTER_PATIENTS, self::MANAGE_ANNOUNCEMENTS, self::WRITE_PRESCRIPTIONS, self::VIEW_PRESCRIPTIONS,
+        self::VIEW_PAYMENTS, self::RECORD_PAYMENTS, self::REFUND_PAYMENTS, self::MANAGE_MEDICINES,
     ];
 
     /**
      * What a Doctor Assistant may do for an assigned doctor. Anything not listed is denied, including starting or
-     * completing consultations, editing the doctor's profile or account, Google Calendar and deleting patient
-     * documents. Assistants may upload a document (such as a prescription) for a patient in the doctor's care.
+     * completing consultations, writing prescriptions, editing the doctor's profile or account, Google Calendar and
+     * deleting patient documents. Assistants may view and print final prescriptions, and upload a document (such as a prescription) for a patient in the doctor's care.
      *
      * @var list<string>
      */
@@ -107,7 +127,8 @@ class DoctorAccess
         self::VIEW_APPOINTMENTS, self::BOOK_APPOINTMENTS, self::CONFIRM_APPOINTMENTS, self::REJECT_APPOINTMENTS,
         self::RESCHEDULE_APPOINTMENTS, self::CANCEL_APPOINTMENTS, self::MANAGE_SCHEDULE, self::MANAGE_SLOTS,
         self::VIEW_PATIENTS, self::VIEW_MEDICAL_DOCUMENTS, self::PREVIEW_MEDICAL_DOCUMENTS, self::DOWNLOAD_MEDICAL_DOCUMENTS,
-        self::UPLOAD_MEDICAL_DOCUMENTS, self::REGISTER_PATIENTS, self::MANAGE_ANNOUNCEMENTS,
+        self::UPLOAD_MEDICAL_DOCUMENTS, self::REGISTER_PATIENTS, self::MANAGE_ANNOUNCEMENTS, self::VIEW_PRESCRIPTIONS,
+        self::VIEW_PAYMENTS, self::RECORD_PAYMENTS, self::MANAGE_MEDICINES,
     ];
 
     /**

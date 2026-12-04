@@ -41,6 +41,12 @@ IDs in URLs or forms never grant access. Another doctor's record returns 403 (or
 | `delete_medical_documents` | ❌ | ❌ |
 | `register_patients` (create account with one-time password) | ✅ | ✅ |
 | `manage_announcements` | ✅ | ✅ |
+| `write_prescriptions` (write, finalise, revise, discard) | ✅ | ❌ |
+| `view_prescriptions` (final ones; doctors also see their drafts) | ✅ | ✅ |
+| `view_payments` (payments page, receipts) | ✅ | ✅ |
+| `record_payments` (counter payments) | ✅ | ✅ |
+| `refund_payments` | ✅ | ❌ |
+| `manage_medicines` (the doctor's medicine list) | ✅ | ✅ |
 | `edit_doctor_profile` | ✅ | ❌ |
 | `manage_google_calendar` | ✅ | ❌ |
 | `manage_doctor_account` | ❌ (self-service elsewhere) | ❌ |
@@ -56,6 +62,8 @@ active, and the doctor is active. Every action is recorded under the assistant's
 - Join, leave and resume waiting lists; accept or decline offers.
 - Upload, download and delete **own** medical documents.
 - Read and dismiss notices from their doctors.
+- View and print their own final prescriptions.
+- Pay their own confirmed/completed appointments online (when enabled) and print their receipts.
 - Edit profile (name, phone, address, photo, SMS opt-in), change password, deactivate own account.
 
 ### Doctor — `/doctor/...`
@@ -75,6 +83,7 @@ active, and the doctor is active. Every action is recorded under the assistant's
 - Doctors: add (sends invitation), edit, resend/cancel invitation, activate/deactivate.
 - Assistants: invite, edit, set password, activate/deactivate, assign/unassign doctors.
 - Specialties CRUD.
+- All final prescriptions (read only), all payments (with receipts, review queue and marking refunds).
 - All appointments (read-only — admins do not cancel), all medical documents (inspect, download, delete,
   activity log), waiting lists (read-only), notification delivery issues (retry exhausted).
 - Own profile and photo. No password-change page — admins use *Forgot password?*.

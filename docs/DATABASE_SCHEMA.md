@@ -1,7 +1,7 @@
 # Database Schema
 
-MySQL 8, database `mydoc`. Generated from the live schema (47 migration files: 3 Laravel base + 44 app, last:
-`2026_12_05_005253_create_prescription_pads_table`). Every table has `id BIGINT UNSIGNED` primary
+MySQL 8, database `mydoc`. Generated from the live schema (52 migration files: 3 Laravel base + 49 app, last:
+`2026_12_05_015308_add_details_and_common_medicines_to_doctor_medicines_table`). Every table has `id BIGINT UNSIGNED` primary
 key unless noted. `created_at` / `updated_at` are Laravel timestamps.
 
 **Rules for changing the schema**
@@ -41,6 +41,12 @@ erDiagram
     waitlist_entries ||--o{ waitlist_offers : gets
     appointment_slots ||--o{ waitlist_offers : held
     doctor_profiles ||--o| prescription_pads : prints
+    appointments ||--o{ prescriptions : "written for"
+    prescriptions ||--o{ prescription_items : lists
+    prescriptions ||--o| prescriptions : "revision_of"
+    doctor_profiles ||--o{ prescription_templates : saves
+    doctor_profiles ||--o{ doctor_medicines : keeps
+    appointments ||--o{ payments : "paid by"
     doctor_profiles ||--o{ doctor_announcements : posts
     doctor_announcements ||--o{ doctor_announcement_dismissals : dismissed
     doctor_profiles ||--o{ doctor_workspace_events : audit
@@ -164,6 +170,94 @@ One per doctor: the letterhead around every printed prescription.
 A doctor without a row uses `PrescriptionPad::defaultFor()`: a letterhead built from their name, qualifications,
 title and licence number.
 
+### `prescriptions`
+A prescription for one appointment. Drafts can change; finals never do.
+
+| Column | Type | Notes |
+|---|---|---|
+| appointment_id | FK (restrict) | Appointment must be `confirmed` or `completed` |
+| doctor_profile_id | FK (restrict) | |
+| patient_id | FK → users (restrict) | |
+| doctor_location_id | FK (set null), NULL | Chamber printed in the header (from the slot) |
+| author_id | FK → users (set null), NULL | Doctor who wrote / finalised it |
+| status | varchar(16), default `draft` | `draft` or `final` |
+| number | varchar(24) NULL **UQ** | Set on finalise: `RX-{yymm}-{id, 5 digits}` |
+| version | smallint, default 1 | 2, 3 … for revisions |
+| revision_of_id | FK → prescriptions (restrict), NULL | The final version this draft corrects |
+| superseded_at | timestamp NULL | Set when a newer version is finalised |
+| patient_age / patient_sex | varchar(20) / varchar(10) NULL | As printed; sex `male`, `female`, `other` |
+| vitals | json NULL | Keys `bp`, `pulse`, `temperature`, `weight`, `spo2` |
+| complaints, examination, diagnosis, investigations, advice | text NULL | |
+| next_visit | varchar(100) NULL | |
+| pad | json NULL | Copy of the prescription pad when finalised (images copied to `prescription-pads/prescriptions/`) |
+| finalised_at | timestamp NULL | |
+| open_draft_appointment_id | **generated** NULL **UQ** | `appointment_id` while `draft` → one open draft per appointment |
+| current_final_appointment_id | **generated** NULL **UQ** | `appointment_id` while `final` and not superseded → one current final per appointment |
+
+Indexes: (patient_id, status, finalised_at), (doctor_profile_id, status, finalised_at).
+
+### `prescription_items`
+| Column | Type | Notes |
+|---|---|---|
+| prescription_id | FK (cascade) | IX (prescription_id, position) |
+| position | smallint | 1-based order |
+| medicine | varchar(150) | As written, e.g. `Tab. Napa 500 mg` |
+| dose | varchar(30) NULL | Morning+noon+night, e.g. `1+0+1`; printed with Bangla digits |
+| timing | varchar(20) NULL | `after_meal`, `before_meal`, `with_meal`, `empty_stomach`, `bedtime`, `as_needed` |
+| duration_value / duration_unit | smallint / varchar(10) NULL | Unit `days`, `weeks`, `months`, `continue` (no number) |
+| instructions | varchar(150) NULL | Extra note |
+
+### `prescription_templates`
+A doctor's saved prescription sets. `doctor_profile_id` FK (cascade), `name` varchar(80) (**UQ** per doctor),
+`content` json: `diagnosis`, `investigations`, `advice`, `next_visit`, `items[]` (medicine lines). Never stores
+complaints, findings or vitals. At most 100 per doctor.
+
+### `doctor_medicines`
+A doctor's own medicine list (shared with their assistants), offered in the prescription writer's dropdown.
+
+| Column | Type | Notes |
+|---|---|---|
+| doctor_profile_id | FK (cascade) | **UQ** (doctor_profile_id, label); labels are also checked case-insensitively |
+| form | varchar(20) NULL | `tablet`, `capsule`, `syrup`, `suspension`, `injection`, `drops`, `cream`, `ointment`, `gel`, `lotion`, `inhaler`, `spray`, `suppository`, `sachet`, `powder` |
+| name | varchar(150) | Brand or generic name, e.g. `Napa` (older entries hold the whole printed text) |
+| strength | varchar(50) NULL | e.g. `500 mg`, `120 mg/5 ml` |
+| generic_name | varchar(150) NULL | e.g. `Paracetamol` |
+| company | varchar(100) NULL | Manufacturer |
+| label | varchar(220) | Printed name built on save: form abbreviation + name + strength, e.g. `Tab. Napa 500 mg` |
+| is_common | bool, default 0 | From the starter list (`App\Services\CommonMedicines`); set to 0 when edited |
+| default_dose / default_timing | varchar(30) / varchar(20) NULL | Filled into the line when picked (if empty) |
+| default_duration_value / default_duration_unit | smallint / varchar(10) NULL | Same units as prescription items |
+| created_by | FK → users (set null), NULL | Doctor or assistant who added it |
+
+Each doctor's list was filled from the medicines they had already prescribed or saved in templates, and every doctor
+(existing and new) gets the 100 common medicines.
+Prescriptions keep the medicine name as text, so editing or deleting a list entry never changes them. At most 2000
+per doctor.
+
+### `payments`
+Consultation fee payments. Every column is set by `PaymentService`.
+
+| Column | Type | Notes |
+|---|---|---|
+| appointment_id | FK (restrict) | |
+| doctor_profile_id | FK (restrict) | |
+| patient_id | FK → users (restrict) | |
+| amount | decimal(10,2) | Always the appointment's stored `consultation_fee` |
+| currency | char(3), default `BDT` | |
+| method | varchar(16) | Counter: `cash`, `bkash`, `nagad`, `card`, `bank`; or `online` |
+| status | varchar(16), default `pending` | `pending`, `paid`, `failed`, `cancelled`, `refunded`, `needs_review` |
+| reference | varchar(100) NULL | bKash/Nagad/card transaction id typed by staff, or the gateway's bank transaction id |
+| note | varchar(255) NULL | Staff note |
+| gateway | varchar(20) NULL | `sslcommerz` for online payments |
+| transaction_id | varchar(40) NULL **UQ** | Our `tran_id` sent to the gateway (`MD` + ULID) |
+| gateway_validation_id / gateway_card_type / gateway_message | varchar NULL | From the validation API; message explains failed / review states |
+| recorded_by | FK → users (set null), NULL | Staff who recorded it, or the patient for online payments |
+| paid_at | timestamp NULL | Receipt number `MR-{yymm}-{id}` is derived from it |
+| refunded_at / refunded_by / refund_reason | NULL | Set when marked refunded (doctor or admin) |
+| paid_appointment_id | **generated** NULL **UQ** | `appointment_id` while `paid` → one paid payment per appointment |
+
+Indexes: (doctor_profile_id, status, paid_at), (patient_id, created_at), (status, created_at).
+
 ### `doctor_announcements`
 | Column | Type | Notes |
 |---|---|---|
@@ -229,7 +323,7 @@ Indexes: IX (doctor_profile_id, status, starts_at), IX (starts_at, status).
 | appointment_id | FK (cascade), NULL | |
 | waitlist_offer_id | FK → waitlist_offers (cascade), NULL | Waiting-list offer messages |
 | channel | varchar(8), default `email` | `email` or `sms` |
-| type | varchar(32) | `booked`, `confirmed`, `rejected`, `cancelled`, `staff_cancelled`, `rescheduled`, `expired`, `reminder`, `waitlist_offer` |
+| type | varchar(32) | `booked`, `confirmed`, `rejected`, `cancelled`, `staff_cancelled`, `rescheduled`, `expired`, `reminder`, `waitlist_offer`, `prescription_ready` |
 | transition_key | varchar(64) | Makes each transition unique (e.g. includes slot/start time/audience) |
 | recipient_id | FK → users (set null), NULL | |
 | status | varchar(16), default `pending` | `pending`,`sending`,`sent`,`failed`,`skipped`,`exhausted`,`unconfirmed`,`undelivered` |
@@ -319,7 +413,8 @@ Actions: `booked`, `confirmed`, `rejected`, `rescheduled`, `cancelled`, `started
 `slot_blocked`, `slot_unblocked`, `slots_generated`, `availability_created`, `availability_updated`,
 `availability_deleted`, `location_created`, `location_updated`, `location_deleted`, `waitlist_offered`,
 `waitlist_declined`, `waitlist_offer_expired`, `waitlist_withdrawn`, `waitlist_settings`, `document_uploaded`,
-`patient_registered`, `patient_password_reset`, `announcement_posted`, `announcement_removed`.
+`patient_registered`, `patient_password_reset`, `announcement_posted`, `announcement_removed`,
+`prescription_finalised`, `payment_recorded`, `payment_received` (system), `payment_refunded`.
 
 ---
 

@@ -29,12 +29,13 @@ class DoctorAccessAuthorizationTest extends TestCase
         'view_appointments', 'book_appointments', 'confirm_appointments', 'reject_appointments', 'reschedule_appointments',
         'cancel_appointments', 'manage_schedule', 'manage_slots', 'view_patients', 'view_medical_documents',
         'preview_medical_documents', 'download_medical_documents', 'upload_medical_documents', 'register_patients',
-        'manage_announcements',
+        'manage_announcements', 'view_prescriptions', 'view_payments', 'record_payments',
+        'manage_medicines',
     ];
 
     private const ASSISTANT_DENIED = [
         'start_appointments', 'complete_appointments', 'edit_doctor_profile', 'manage_doctor_account',
-        'manage_google_calendar', 'delete_medical_documents',
+        'manage_google_calendar', 'delete_medical_documents', 'write_prescriptions', 'refund_payments',
     ];
 
     /**
@@ -45,7 +46,8 @@ class DoctorAccessAuthorizationTest extends TestCase
         'view_appointments', 'book_appointments', 'confirm_appointments', 'reject_appointments', 'reschedule_appointments',
         'cancel_appointments', 'start_appointments', 'complete_appointments', 'manage_schedule', 'manage_slots', 'view_patients',
         'view_medical_documents', 'preview_medical_documents', 'download_medical_documents', 'edit_doctor_profile',
-        'manage_google_calendar', 'register_patients', 'manage_announcements',
+        'manage_google_calendar', 'register_patients', 'manage_announcements', 'write_prescriptions', 'view_prescriptions',
+        'view_payments', 'record_payments', 'refund_payments', 'manage_medicines',
     ];
 
     private DoctorAccess $access;

@@ -67,6 +67,10 @@ Never commit `.env` or real credentials. Full list with comments: [`.env.example
 | `GOOGLE_CALENDAR_CLIENT_ID` / `_SECRET` / `_REDIRECT_URI` | – | OAuth web client |
 | `GOOGLE_CALENDAR_TIMEOUT` / `_CONNECT_TIMEOUT` | 10 / 5 | Seconds |
 | `BOOKING_REMOTE_CONSULTATIONS` | `false` | Voice/video consultations (Release 2) |
+| `PAYMENT_DRIVER` | `none` | `none` (counter payments only) or `sslcommerz` |
+| `SSLCOMMERZ_STORE_ID` / `SSLCOMMERZ_STORE_PASSWORD` | – | SSLCommerz store credentials |
+| `SSLCOMMERZ_SANDBOX` | `true` | `false` only with live credentials |
+| `PAYMENT_TIMEOUT` / `PAYMENT_CONNECT_TIMEOUT` | 15 / 5 | Seconds |
 | `BOOKING_MAX_ACTIVE_APPOINTMENTS` | `3` | Per patient |
 | `WAITLIST_HOLD_MINUTES` | `45` | |
 | `WAITLIST_CUTOFF_MINUTES` | `30` | Offer ends this long before the slot |
@@ -222,6 +226,19 @@ sending. Tests always use `FakeSmsGateway`.
 `GOOGLE_CALENDAR_*` variables, then `config:clear`. Publish the consent screen for production (in *Testing* mode
 refresh tokens expire after 7 days).
 
+## 8a. Online payments (SSLCommerz)
+
+1. Create a sandbox store at developer.sslcommerz.com (test cards and wallets, no real money).
+2. `.env`: `PAYMENT_DRIVER=sslcommerz`, `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, `SSLCOMMERZ_SANDBOX=true`, then
+   `php artisan config:clear`.
+3. In the merchant panel set the IPN URL to `${APP_URL}/payments/sslcommerz/ipn`. The success, fail and cancel URLs are
+   sent with every payment (`/payments/sslcommerz/success|fail|cancel`). `APP_URL` must be the public HTTPS address.
+4. Pay a confirmed appointment as a patient in the sandbox and check it shows *Paid* and has a receipt.
+5. For live: SSLCommerz live credentials and `SSLCOMMERZ_SANDBOX=false`.
+
+The callback routes run without session or CSRF by design (see FEATURES §22). Refunds are made in the merchant panel and
+then marked refunded in myDoc. Payments marked *Needs review* appear on *Admin → Payments*.
+
 ## 9. Production checklist
 
 - `APP_ENV=production`, `APP_DEBUG=false`, real `APP_URL`, stable `APP_KEY`.
@@ -232,7 +249,7 @@ refresh tokens expire after 7 days).
 - Scheduler cron entry and a shared `CACHE_STORE`.
 - Real SMTP (`MAIL_MAILER=smtp`), never `log`.
 - PHP `upload_max_filesize = 12M`, `post_max_size = 16M` (and web server body size) for 10 MB documents.
-- Optional: SMS and Google Calendar settings.
+- Optional: SMS, Google Calendar and SSLCommerz settings (§7, §8, §8a).
 - After deploying: `composer install --no-dev --optimize-autoloader`, `npm ci && npm run build`,
   `php8.5 artisan migrate --force`, `config:cache`, `route:cache`, `view:cache`, `queue:restart`.
 - Create the first admin: `php8.5 artisan mydoc:admin`.

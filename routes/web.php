@@ -5,6 +5,8 @@ use App\Http\Controllers\Admin\AdminAssistantController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminDoctorController;
 use App\Http\Controllers\Admin\AdminMedicalDocumentController;
+use App\Http\Controllers\Admin\AdminPaymentController;
+use App\Http\Controllers\Admin\AdminPrescriptionController;
 use App\Http\Controllers\Admin\AdminSmsIssueController;
 use App\Http\Controllers\Admin\AdminSpecialtyController;
 use App\Http\Controllers\Admin\AdminUserController;
@@ -25,23 +27,36 @@ use App\Http\Controllers\Doctor\DoctorAvailabilityController;
 use App\Http\Controllers\Doctor\DoctorInvitationController;
 use App\Http\Controllers\Doctor\DoctorLocationController;
 use App\Http\Controllers\Doctor\DoctorMedicalRecordController;
+use App\Http\Controllers\Doctor\DoctorMedicineController;
 use App\Http\Controllers\Doctor\DoctorPatientController;
+use App\Http\Controllers\Doctor\DoctorPaymentController;
 use App\Http\Controllers\Doctor\DoctorProfileController;
 use App\Http\Controllers\Doctor\DoctorScheduleController;
 use App\Http\Controllers\Doctor\DoctorSlotController;
 use App\Http\Controllers\Doctor\DoctorWaitlistController;
 use App\Http\Controllers\Doctor\GoogleCalendarController;
+use App\Http\Controllers\Doctor\PrescriptionController;
 use App\Http\Controllers\Doctor\PrescriptionPadController;
+use App\Http\Controllers\Doctor\PrescriptionTemplateController;
 use App\Http\Controllers\DoctorDirectoryController;
 use App\Http\Controllers\DoctorPhotoController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MedicalDocumentController;
 use App\Http\Controllers\PatientAnnouncementController;
+use App\Http\Controllers\PatientPaymentController;
+use App\Http\Controllers\PatientPrescriptionController;
 use App\Http\Controllers\PatientWaitlistController;
+use App\Http\Controllers\PaymentGatewayCallbackController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\UserPhotoController;
+use App\Http\Middleware\EnsurePasswordIsChanged;
+use App\Http\Middleware\RedirectNumberedUrls;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\AuthenticateSession;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 // myDoc has no guest access: apart from the sign-in, registration, password recovery and invitation routes below,
 // every page requires an authenticated session. The root URL only sends signed-in users to their dashboard.
@@ -126,6 +141,10 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::middleware(['auth', 'role:patient'])->group(function () {
+    Route::get('/patient/prescriptions/{prescription}', [PatientPrescriptionController::class, 'show'])->name('patient.prescriptions.show');
+    Route::get('/patient/prescriptions/{prescription}/print', [PatientPrescriptionController::class, 'print'])->name('patient.prescriptions.print');
+    Route::post('/patient/appointments/{appointment}/pay', [PatientPaymentController::class, 'start'])->middleware('throttle:10,1')->name('patient.payments.start');
+    Route::get('/patient/payments/{payment}/receipt', [PatientPaymentController::class, 'receipt'])->name('patient.payments.receipt');
     Route::get('/patient/dashboard', [AppointmentController::class, 'index'])->name('patient.dashboard');
     Route::get('/patient/profile', [ProfileController::class, 'patient'])->name('patient.profile');
     Route::put('/patient/profile', [ProfileController::class, 'updatePatient'])->name('patient.profile.update');
@@ -168,6 +187,27 @@ Route::middleware(['auth', 'role:doctor'])->group(function () {
     Route::get('/doctor/prescription-pad', [PrescriptionPadController::class, 'edit'])->name('doctor.prescription-pad.edit');
     Route::put('/doctor/prescription-pad', [PrescriptionPadController::class, 'update'])->name('doctor.prescription-pad.update');
     Route::get('/doctor/prescription-pad/print', [PrescriptionPadController::class, 'print'])->name('doctor.prescription-pad.print');
+    Route::get('/doctor/appointments/{appointment}/prescription/create', [PrescriptionController::class, 'create'])->name('doctor.prescriptions.create');
+    Route::post('/doctor/appointments/{appointment}/prescription', [PrescriptionController::class, 'store'])->middleware('throttle:60,1')->name('doctor.prescriptions.store');
+    Route::get('/doctor/prescriptions/{prescription}', [PrescriptionController::class, 'show'])->name('doctor.prescriptions.show');
+    Route::get('/doctor/prescriptions/{prescription}/edit', [PrescriptionController::class, 'edit'])->name('doctor.prescriptions.edit');
+    Route::put('/doctor/prescriptions/{prescription}', [PrescriptionController::class, 'update'])->middleware('throttle:60,1')->name('doctor.prescriptions.update');
+    Route::delete('/doctor/prescriptions/{prescription}', [PrescriptionController::class, 'destroy'])->name('doctor.prescriptions.destroy');
+    Route::post('/doctor/prescriptions/{prescription}/revise', [PrescriptionController::class, 'revise'])->name('doctor.prescriptions.revise');
+    Route::get('/doctor/prescriptions/{prescription}/print', [PrescriptionController::class, 'print'])->name('doctor.prescriptions.print');
+    Route::post('/doctor/prescriptions/{prescription}/template', [PrescriptionTemplateController::class, 'store'])->middleware('throttle:20,1')->name('doctor.prescription-templates.store');
+    Route::get('/doctor/prescription-templates', [PrescriptionTemplateController::class, 'index'])->name('doctor.prescription-templates.index');
+    Route::delete('/doctor/prescription-templates/{template}', [PrescriptionTemplateController::class, 'destroy'])->name('doctor.prescription-templates.destroy');
+    Route::get('/doctor/payments', [DoctorPaymentController::class, 'index'])->name('doctor.payments.index');
+    Route::get('/doctor/medicines', [DoctorMedicineController::class, 'index'])->name('doctor.medicines.index');
+    Route::post('/doctor/medicines', [DoctorMedicineController::class, 'store'])->middleware('throttle:60,1')->name('doctor.medicines.store');
+    Route::patch('/doctor/medicines/{medicine}', [DoctorMedicineController::class, 'update'])->middleware('throttle:60,1')->name('doctor.medicines.update');
+    Route::delete('/doctor/medicines/{medicine}', [DoctorMedicineController::class, 'destroy'])->name('doctor.medicines.destroy');
+    Route::post('/doctor/medicines/common/remove', [DoctorMedicineController::class, 'removeCommon'])->middleware('throttle:10,1')->name('doctor.medicines.common.remove');
+    Route::post('/doctor/medicines/common/restore', [DoctorMedicineController::class, 'restoreCommon'])->middleware('throttle:10,1')->name('doctor.medicines.common.restore');
+    Route::post('/doctor/appointments/{appointment}/payments', [DoctorPaymentController::class, 'store'])->middleware('throttle:30,1')->name('doctor.payments.store');
+    Route::post('/doctor/payments/{payment}/refund', [DoctorPaymentController::class, 'refund'])->middleware('throttle:30,1')->name('doctor.payments.refund');
+    Route::get('/doctor/payments/{payment}/receipt', [DoctorPaymentController::class, 'receipt'])->name('doctor.payments.receipt');
     Route::put('/doctor/profile', [DoctorProfileController::class, 'update'])->name('doctor.profile.update');
     Route::put('/doctor/account', [DoctorProfileController::class, 'updateAccount'])->name('doctor.account.update');
     Route::get('/doctor/google-calendar/connect', [GoogleCalendarController::class, 'connect'])
@@ -286,11 +326,28 @@ Route::middleware(['auth', 'role:assistant'])->prefix('assistant')->name('assist
         Route::get('/medical-documents/{document}/preview', [MedicalDocumentController::class, 'preview'])
             ->middleware('throttle:120,1')
             ->name('medical-documents.preview');
+        Route::get('/prescriptions/{prescription}', [PrescriptionController::class, 'show'])->name('prescriptions.show');
+        Route::get('/prescriptions/{prescription}/print', [PrescriptionController::class, 'print'])->name('prescriptions.print');
+        Route::get('/payments', [DoctorPaymentController::class, 'index'])->name('payments.index');
+        Route::get('/medicines', [DoctorMedicineController::class, 'index'])->name('medicines.index');
+        Route::post('/medicines', [DoctorMedicineController::class, 'store'])->middleware('throttle:60,1')->name('medicines.store');
+        Route::patch('/medicines/{medicine}', [DoctorMedicineController::class, 'update'])->middleware('throttle:60,1')->name('medicines.update');
+        Route::delete('/medicines/{medicine}', [DoctorMedicineController::class, 'destroy'])->name('medicines.destroy');
+        Route::post('/medicines/common/remove', [DoctorMedicineController::class, 'removeCommon'])->middleware('throttle:10,1')->name('medicines.common.remove');
+        Route::post('/medicines/common/restore', [DoctorMedicineController::class, 'restoreCommon'])->middleware('throttle:10,1')->name('medicines.common.restore');
+        Route::post('/appointments/{appointment}/payments', [DoctorPaymentController::class, 'store'])->middleware('throttle:30,1')->name('payments.store');
+        Route::get('/payments/{payment}/receipt', [DoctorPaymentController::class, 'receipt'])->name('payments.receipt');
     });
 });
 
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
+    Route::get('/admin/prescriptions', [AdminPrescriptionController::class, 'index'])->name('admin.prescriptions.index');
+    Route::get('/admin/payments', [AdminPaymentController::class, 'index'])->name('admin.payments.index');
+    Route::get('/admin/payments/{payment}/receipt', [AdminPaymentController::class, 'receipt'])->name('admin.payments.receipt');
+    Route::post('/admin/payments/{payment}/refund', [AdminPaymentController::class, 'refund'])->middleware('throttle:30,1')->name('admin.payments.refund');
+    Route::get('/admin/prescriptions/{prescription}', [AdminPrescriptionController::class, 'show'])->name('admin.prescriptions.show');
+    Route::get('/admin/prescriptions/{prescription}/print', [AdminPrescriptionController::class, 'print'])->name('admin.prescriptions.print');
     Route::get('/admin/profile', [ProfileController::class, 'admin'])->name('admin.profile');
     Route::put('/admin/profile', [ProfileController::class, 'updateAdmin'])->name('admin.profile.update');
     Route::get('/admin/users', [AdminUserController::class, 'index'])->name('admin.users.index');
@@ -333,4 +390,21 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
         ->name('admin.assistants.assignments.store');
     Route::delete('/admin/assistants/{assistant}/assignments/{doctor}', [AdminAssistantController::class, 'destroyAssignment'])
         ->name('admin.assistants.assignments.destroy');
+});
+
+// Payment gateway callbacks. The gateway posts these from its own site, so there is no session cookie and no CSRF
+// token: they run without a session (starting one would replace the patient's login cookie) and trust nothing they
+// receive; PaymentService confirms every success with the gateway's validation service.
+Route::withoutMiddleware([
+    StartSession::class,
+    ShareErrorsFromSession::class,
+    PreventRequestForgery::class,
+    AuthenticateSession::class,
+    EnsurePasswordIsChanged::class,
+    RedirectNumberedUrls::class,
+])->middleware('throttle:60,1')->group(function () {
+    Route::post('/payments/sslcommerz/ipn', [PaymentGatewayCallbackController::class, 'ipn'])->name('payments.gateway.ipn');
+    Route::post('/payments/sslcommerz/{result}', [PaymentGatewayCallbackController::class, 'return'])
+        ->whereIn('result', ['success', 'fail', 'cancel'])
+        ->name('payments.gateway.return');
 });

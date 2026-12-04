@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasUrlKey;
+use App\Services\CommonMedicines;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -39,6 +40,9 @@ class DoctorProfile extends Model
         static::creating(function (DoctorProfile $profile): void {
             $profile->slug ??= static::availableSlug((string) User::query()->whereKey($profile->user_id)->value('name'));
         });
+
+        // Every new doctor starts with the common medicines on their list; they can remove them all at once.
+        static::created(fn (DoctorProfile $profile) => CommonMedicines::addTo($profile));
     }
 
     /**
@@ -170,6 +174,16 @@ class DoctorProfile extends Model
     public function prescriptionPad(): HasOne
     {
         return $this->hasOne(PrescriptionPad::class);
+    }
+
+    public function prescriptionTemplates(): HasMany
+    {
+        return $this->hasMany(PrescriptionTemplate::class);
+    }
+
+    public function medicines(): HasMany
+    {
+        return $this->hasMany(DoctorMedicine::class);
     }
 
     /**

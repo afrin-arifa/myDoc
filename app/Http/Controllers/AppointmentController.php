@@ -6,9 +6,12 @@ use App\Http\Requests\Appointment\BookAppointmentRequest;
 use App\Models\Appointment;
 use App\Models\AppointmentSlot;
 use App\Models\DoctorAnnouncement;
+use App\Models\Payment;
+use App\Models\Prescription;
 use App\Services\AppointmentBookingService;
 use App\Services\ConsultationFee;
 use App\Services\PatientAppointmentRules;
+use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -121,7 +124,7 @@ class AppointmentController extends Controller
         ]);
     }
 
-    public function show(Request $request, Appointment $appointment, PatientAppointmentRules $rules): View
+    public function show(Request $request, Appointment $appointment, PatientAppointmentRules $rules, PaymentService $payments): View
     {
         Gate::authorize('view', $appointment);
 
@@ -129,7 +132,28 @@ class AppointmentController extends Controller
         $canBookFollowUp = $appointment->slot->doctorProfile->isPubliclyListed()
             && $rules->followUpOriginalFor($request->user(), $appointment->id, (int) $appointment->slot->doctor_profile_id) !== null;
 
-        return view('patient.appointments.show', compact('appointment', 'canBookFollowUp'));
+        $prescription = Prescription::query()
+            ->where('appointment_id', $appointment->id)
+            ->where('patient_id', $request->user()->id)
+            ->current()
+            ->first(['id', 'number', 'finalised_at']);
+
+        [$amountDue] = $payments->amountDue($appointment);
+        $paidPayment = Payment::query()
+            ->where('appointment_id', $appointment->id)
+            ->whereIn('status', [Payment::STATUS_PAID, Payment::STATUS_REFUNDED, Payment::STATUS_NEEDS_REVIEW])
+            ->latest('paid_at')
+            ->first();
+        $returnedPayment = Payment::query()
+            ->whereKey(Payment::idFromUrlKey($request->query('payment')) ?? 0)
+            ->where('appointment_id', $appointment->id)
+            ->where('patient_id', $request->user()->id)
+            ->first();
+
+        return view('patient.appointments.show', [
+            ...compact('appointment', 'canBookFollowUp', 'prescription', 'amountDue', 'paidPayment', 'returnedPayment'),
+            'onlinePayments' => $payments->onlinePaymentsEnabled(),
+        ]);
     }
 
     public function cancel(

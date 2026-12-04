@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\Appointment;
 use App\Models\AppointmentNotification;
 use App\Models\AppointmentRescheduleHistory;
+use App\Models\Prescription;
 use App\Models\User;
 use App\Models\WaitlistOffer;
 use App\Notifications\AppointmentBookedNotification;
@@ -17,6 +18,7 @@ use App\Notifications\AppointmentMailNotification;
 use App\Notifications\AppointmentRejectedNotification;
 use App\Notifications\AppointmentRequestReceivedNotification;
 use App\Notifications\AppointmentRescheduledNotification;
+use App\Notifications\PrescriptionReadyNotification;
 use App\Notifications\WaitlistOfferNotification;
 use App\Services\AppointmentNotificationService;
 use App\Services\Sms\AppointmentSmsComposer;
@@ -437,6 +439,11 @@ class SendAppointmentNotification implements ShouldQueue
                 && $this->rescheduleHistory($notification)?->new_slot_id === $appointment->appointment_slot_id,
             AppointmentNotification::TYPE_REMINDER => $this->reminderStillRelevant($notification, $appointment),
             AppointmentNotification::TYPE_EXPIRED => $appointment->status === Appointment::STATUS_EXPIRED,
+            AppointmentNotification::TYPE_PRESCRIPTION_READY => Prescription::query()
+                ->whereKey((int) ($notification->context['prescription_id'] ?? 0))
+                ->where('appointment_id', $appointment->id)
+                ->current()
+                ->exists(),
             default => true,
         };
     }
@@ -470,6 +477,10 @@ class SendAppointmentNotification implements ShouldQueue
                 ? new AppointmentCancellationReceiptNotification($appointment)
                 : new AppointmentCancelledNotification($appointment),
             AppointmentNotification::TYPE_EXPIRED => new AppointmentExpiredNotification($appointment),
+            AppointmentNotification::TYPE_PRESCRIPTION_READY => new PrescriptionReadyNotification(
+                $appointment,
+                (int) ($notification->context['prescription_id'] ?? 0),
+            ),
             AppointmentNotification::TYPE_RESCHEDULED => new AppointmentRescheduledNotification(
                 $appointment,
                 $this->rescheduleHistory($notification)

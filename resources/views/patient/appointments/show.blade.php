@@ -81,6 +81,63 @@
             @endif
         </section>
 
+        @if ($prescription)
+            <section class="appointment-detail__prescription" aria-labelledby="prescription-heading" data-appointment-prescription>
+                <div>
+                    <h2 class="h6 mb-1" id="prescription-heading"><span class="rx-symbol-inline" aria-hidden="true">Rx</span> Your prescription</h2>
+                    <p class="mb-0 small text-secondary">{{ $prescription->number }} · {{ $prescription->finalised_at->format('M j, Y') }}</p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-sm btn-outline-primary" href="{{ route('patient.prescriptions.show', $prescription) }}">View</a>
+                    <a class="btn btn-sm btn-primary" href="{{ route('patient.prescriptions.print', $prescription) }}" target="_blank" rel="noopener"><i class="fa-solid fa-print me-1" aria-hidden="true"></i>Print</a>
+                </div>
+            </section>
+        @endif
+
+        @if ($returnedPayment)
+            @php($returnedMessage = match ($returnedPayment->status) {
+                'paid' => ['success', 'Payment received. Thank you.'],
+                'needs_review' => ['warning', 'We received your payment and the clinic is checking it. You do not need to pay again.'],
+                'cancelled' => ['secondary', 'You cancelled the payment. Nothing was charged.'],
+                'failed' => ['danger', 'The payment did not go through. Nothing was charged; you can try again or pay at the clinic.'],
+                default => ['info', 'We are waiting for the payment gateway to confirm your payment. Refresh this page in a minute.'],
+            })
+            <x-ui.alert :type="$returnedMessage[0]" role="status" class="mt-3">{{ $returnedMessage[1] }}</x-ui.alert>
+        @endif
+
+        @if ($paidPayment || $amountDue !== null)
+            <section class="appointment-detail__payment" aria-labelledby="payment-heading" data-appointment-payment>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h2 class="h6 mb-1" id="payment-heading"><i class="fa-regular fa-money-bill-1 me-1 text-primary" aria-hidden="true"></i>Payment</h2>
+                        @if ($paidPayment)
+                            <p class="mb-0 small">
+                                <span @class(['badge me-1', 'text-bg-success' => $paidPayment->isPaid(), 'text-bg-light' => ! $paidPayment->isPaid()])>{{ $paidPayment->isPaid() ? 'Paid' : $paidPayment->statusLabel() }}</span>
+                                {{ $paidPayment->amountLabel() }} · {{ $paidPayment->methodLabel() }} · {{ $paidPayment->paid_at->format('M j, Y') }}
+                            </p>
+                        @else
+                            <p class="mb-0 small"><span class="badge text-bg-warning me-1">Not paid</span>{{ App\Services\ConsultationFee::format($amountDue) }} · {{ $onlinePayments ? 'pay online now or at the clinic' : 'pay at the clinic' }}</p>
+                        @endif
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        @if ($paidPayment)
+                            <a class="btn btn-sm btn-outline-primary" href="{{ route('patient.payments.receipt', $paidPayment) }}" target="_blank" rel="noopener">Receipt</a>
+                        @endif
+                        @if ($amountDue !== null && $onlinePayments)
+                            <form method="POST" action="{{ route('patient.payments.start', $appointment) }}" data-disable-on-submit>
+                                @csrf
+                                <button class="btn btn-sm btn-primary" type="submit" data-loading-text="Opening payment page…"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Pay {{ App\Services\ConsultationFee::format($amountDue) }} online</button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+                @if ($amountDue !== null && $onlinePayments)
+                    <p class="small text-secondary mb-0 mt-2">Pay securely with bKash, Nagad, Rocket or a card on SSLCommerz. myDoc never sees your card or wallet details.</p>
+                @endif
+                @error('payment')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
+            </section>
+        @endif
+
         @if ($canBookFollowUp)
             <div class="appointment-detail__actions">
                 <div class="appointment-detail__action-group">
