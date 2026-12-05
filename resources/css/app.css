@@ -2186,7 +2186,8 @@ h1.h2,
     }
 
     &:hover,
-    &:focus-visible {
+    &:focus-visible,
+    &.active {
         background: var(--mydoc-tint);
         color: var(--mydoc-primary-dark);
     }

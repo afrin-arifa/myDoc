@@ -99,7 +99,10 @@
         default => 0,
     };
     $subtitle = $role === 'doctor' ? ($navProfile?->professional_title ?? 'Doctor') : $user?->roleLabel();
-    $accountLink = collect($links)->first(fn (array $link): bool => in_array($link['label'], ['Profile', 'Account'], true));
+    // Profile/Account and Settings sit in the account menu under the user's name, so they are not repeated in the list.
+    $menuIcons = ['Profile' => 'fa-regular fa-user', 'Account' => 'fa-regular fa-user', 'Settings' => 'fa-solid fa-gear'];
+    $menuLinks = array_values(array_filter($links, fn (array $link): bool => array_key_exists($link['label'], $menuIcons)));
+    $links = array_values(array_filter($links, fn (array $link): bool => ! array_key_exists($link['label'], $menuIcons)));
     $avatarSource = match ($role) {
         'doctor' => $navProfile?->photoUrl() ?? asset('images/doctor.png'),
         'patient', 'admin', App\Models\User::ROLE_ASSISTANT => $user->photoUrl(),
@@ -178,9 +181,10 @@
                                 <span class="site-navbar__menu-meta">{{ $user->email ?? $subtitle }}</span>
                             </div>
                         </div>
-                        @if ($accountLink)
-                            <a class="dropdown-item site-navbar__menu-item" href="{{ $accountLink['url'] }}"><i class="fa-regular fa-user" aria-hidden="true"></i>{{ $accountLink['label'] }}</a>
-                        @endif
+                        @foreach ($menuLinks as $menuLink)
+                            @php($isActive = request()->routeIs(...$menuLink['active']))
+                            <a @class(['dropdown-item site-navbar__menu-item', 'active' => $isActive]) href="{{ $menuLink['url'] }}" @if ($isActive) aria-current="page" @endif><i class="{{ $menuIcons[$menuLink['label']] }}" aria-hidden="true"></i>{{ $menuLink['label'] }}</a>
+                        @endforeach
                         <div class="dropdown-divider"></div>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf

@@ -63,9 +63,9 @@ class NavigationTest extends TestCase
             'Medical records' => route('doctor.medical-records.index'),
             'Announcements' => route('doctor.announcements.index'),
             'Assistants' => route('doctor.assistants.index'),
-            'Profile' => route('doctor.profile'),
             'Prescription pad' => route('doctor.prescription-pad.edit'),
             'My medicines' => route('doctor.medicines.index'),
+            'Profile' => route('doctor.profile'),
             'Settings' => route('doctor.settings'),
         ], $this->navLinks($response));
         $this->assertSame(['Medical records'], $this->activeLinks($response));
@@ -116,6 +116,26 @@ class NavigationTest extends TestCase
         ], $this->navLinks($response));
         $this->assertSame(['Account'], $this->activeLinks($response));
         $this->assertLogoutButton($response);
+    }
+
+    public function test_profile_and_settings_links_are_only_in_the_account_menu(): void
+    {
+        $doctor = User::factory()->create(['role' => 'doctor']);
+        DoctorProfile::create(['user_id' => $doctor->id, 'professional_title' => 'GP', 'license_number' => 'LIC-'.$doctor->id, 'consultation_fee' => 10]);
+
+        foreach (['Profile' => 'doctor.profile', 'Settings' => 'doctor.settings'] as $label => $routeName) {
+            $response = $this->actingAs($doctor)->get(route($routeName))->assertOk();
+            $matchingLinks = [];
+            foreach ($this->navigation($response)->getElementsByTagName('a') as $anchor) {
+                if ($anchor->getAttribute('href') === route($routeName)) {
+                    $matchingLinks[] = $anchor->getAttribute('class');
+                }
+            }
+
+            $this->assertCount(1, $matchingLinks);
+            $this->assertStringContainsString('dropdown-item', $matchingLinks[0]);
+            $this->assertSame([$label], $this->activeLinks($response));
+        }
     }
 
     public function test_every_role_can_open_each_of_its_navigation_links(): void

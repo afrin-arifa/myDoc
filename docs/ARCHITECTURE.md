@@ -41,7 +41,7 @@ database/
   migrations/           Additive migrations (never rewrite applied ones)
   factories/ seeders/   UserFactory etc.; DemoUsersSeeder for local demo data
 resources/views/
-  layouts/app.blade.php Single layout (sidebar for staff, top bar for patients)
+  layouts/app.blade.php Single layout (sidebar for staff, top bar for patients; Profile/Account and Settings live only in the account menu under the user's name)
   components/           Reusable Blade components (ui, forms, appointments, doctors, ...)
   admin/ doctor/ assistant/ patient/ doctors/ auth/ emails/ errors/
 routes/

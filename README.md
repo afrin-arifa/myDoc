@@ -14,7 +14,7 @@ Built for Bangladesh: Asia/Dhaka time, BDT fees, Bangladeshi mobile numbers.
 | **Stack** | PHP 8.5 · Laravel 13 · MySQL 8 · Blade · Bootstrap 5.3 · Vite 8 |
 | **Background** | Database queue + Laravel scheduler |
 | **Integrations** | SMTP email · BulkSMSBD SMS · Google Calendar · SSLCommerz payments (optional) |
-| **Tests** | PHPUnit 12, 811 feature tests on in-memory SQLite |
+| **Tests** | PHPUnit 12, 812 feature tests on in-memory SQLite |
 
 ---
 
