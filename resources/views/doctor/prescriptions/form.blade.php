@@ -108,11 +108,14 @@
                             @endforeach
                         </div>
 
-                        @foreach (['complaints' => ['Chief complaints (C/C)', 'Fever for 3 days', 3], 'examination' => ['On examination (O/E)', 'Throat congested', 2], 'diagnosis' => ['Diagnosis (Dx)', 'Viral fever', 2], 'investigations' => ['Investigations (Inv)', 'CBC, CRP', 2]] as $field => [$label, $placeholder, $rows])
+                        @foreach (['complaints' => ['Chief complaints (C/C)', 'Fever for 3 days', 3], 'examination' => ['On examination (O/E)', 'Throat congested', 2], 'diagnosis' => ['Diagnosis (Dx)', 'Viral fever', 2], 'investigations' => ['Investigations (Inv)', 'Tests to do, one per line', 3]] as $field => [$label, $placeholder, $rows])
                             <div class="mt-3">
                                 <label class="form-label" for="{{ $field }}">{{ $label }}</label>
                                 <textarea class="form-control @error($field) is-invalid @enderror" id="{{ $field }}" name="{{ $field }}" rows="{{ $rows }}" placeholder="{{ $placeholder }}">{{ old($field, $prescription->{$field}) }}</textarea>
                                 @error($field)<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                @if ($field === 'investigations')
+                                    @include('doctor.prescriptions.partials.test-picks', ['suggestions' => $testSuggestions])
+                                @endif
                             </div>
                         @endforeach
                     </section>

@@ -651,6 +651,7 @@ if (rxWriter) {
             const field = rxWriter.querySelector(`#${name}`);
             if (field && chosen[name]) {
                 field.value = chosen[name];
+                field.dispatchEvent(new Event("input", { bubbles: true }));
             }
         });
         itemList.querySelectorAll("[data-rx-item]").forEach((item) => {
@@ -664,6 +665,39 @@ if (rxWriter) {
         }
         activeItem = itemList.querySelector("[data-rx-item]");
     });
+
+    // Test tick boxes: ticking adds the test to the investigations field (one per line), unticking removes it, and
+    // the boxes follow whatever the doctor types there.
+    const testPicks = rxWriter.querySelector("[data-rx-test-picks]");
+    const testField = testPicks ? rxWriter.querySelector(`#${testPicks.dataset.rxTestTarget}`) : null;
+    if (testPicks && testField) {
+        const testsIn = (text) => text.split(/[\r\n,;]+/).map((test) => test.trim()).filter((test) => test !== "");
+        const sameTest = (a, b) => a.toLowerCase() === b.toLowerCase();
+        const syncTestPicks = () => {
+            const written = testsIn(testField.value);
+            testPicks.querySelectorAll("[data-rx-test-pick]").forEach((box) => {
+                box.checked = written.some((test) => sameTest(test, box.value));
+            });
+        };
+
+        testPicks.addEventListener("change", (event) => {
+            const box = event.target.closest("[data-rx-test-pick]");
+            if (!box) {
+                return;
+            }
+            const written = testsIn(testField.value);
+            if (box.checked) {
+                if (!written.some((test) => sameTest(test, box.value))) {
+                    testField.value = [...written, box.value].join("\n");
+                }
+            } else {
+                testField.value = written.filter((test) => !sameTest(test, box.value)).join("\n");
+            }
+            syncTestPicks();
+        });
+        testField.addEventListener("input", syncTestPicks);
+        syncTestPicks();
+    }
 
     const intent = rxWriter.querySelector("[data-rx-intent]");
     rxWriter.querySelectorAll("[data-rx-intent-value]").forEach((button) => {

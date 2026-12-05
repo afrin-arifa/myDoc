@@ -11,8 +11,10 @@ use App\Models\DoctorLocation;
 use App\Models\DoctorProfile;
 use App\Models\DoctorWorkspaceEvent;
 use App\Models\Prescription;
+use App\Models\Specialty;
 use App\Models\User;
 use App\Notifications\PrescriptionReadyNotification;
+use App\Services\CommonInvestigations;
 use App\Services\PrescriptionPadImageStorage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -358,6 +360,36 @@ class PrescriptionTest extends TestCase
      * @param  array<string, mixed>  $override
      * @return array<string, mixed>
      */
+    public function test_the_writer_suggests_the_doctors_frequent_tests_and_tests_for_their_specialty(): void
+    {
+        $this->profile->specialties()->attach(Specialty::create(['name' => 'Cardiology'])->id);
+        $this->finalPrescription($this->appointment('completed'));
+        [$otherDoctor, $otherProfile] = $this->doctor('Dr. Other');
+        $otherAppointment = $this->appointment('completed', $otherProfile);
+        $this->actingAs($otherDoctor)->post(route('doctor.prescriptions.store', $otherAppointment), $this->content(['intent' => 'finalise', 'investigations' => 'Bone marrow study']))->assertSessionHasNoErrors();
+
+        $response = $this->actingAs($this->doctor)->get(route('doctor.prescriptions.create', $this->appointment('confirmed')))->assertOk();
+
+        $suggestions = $response->viewData('testSuggestions');
+        $this->assertSame(['CBC', 'CRP'], $suggestions['often'], 'Taken from this doctor\'s own final prescriptions only.');
+        $this->assertContains('Echocardiography', $suggestions['common']);
+        $this->assertNotContains('CBC', $suggestions['common'], 'A test is never offered twice.');
+        $response->assertSee('You often order')->assertSee('Common in Cardiology')->assertSee('value="Troponin I"', false)
+            ->assertDontSee('Bone marrow study');
+    }
+
+    public function test_specialty_test_lists_match_by_keyword_and_fall_back_to_general_tests(): void
+    {
+        $this->assertContains('Echocardiography', CommonInvestigations::forSpecialties(['Heart Diseases'])->all());
+        $this->assertContains('OPG X-ray', CommonInvestigations::forSpecialties(['Dental Surgery'])->all());
+        $this->assertNotContains('Pure tone audiometry', CommonInvestigations::forSpecialties(['Dental Surgery'])->all(), '"ent" only matches as a word.');
+        $this->assertContains('Pure tone audiometry', CommonInvestigations::forSpecialties(['ENT'])->all());
+        $this->assertSame(CommonInvestigations::GENERAL, CommonInvestigations::forSpecialties(['Something New'])->all());
+        $this->assertSame(CommonInvestigations::GENERAL, CommonInvestigations::forSpecialties([])->all());
+        $this->assertSame('Chest X-ray P/A view', CommonInvestigations::forSpecialties(['Chest Medicine'])->first(), 'Specialty tests come before general ones.');
+        $this->assertSame(['CBC', 'CRP', 'Urine R/E', 'S. TSH'], CommonInvestigations::split("CBC, CRP\n- Urine R/E;\n\nS. TSH."));
+    }
+
     private function content(array $override = []): array
     {
         return [

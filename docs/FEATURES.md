@@ -333,6 +333,12 @@ patients and admins get 403).
 - **Copy last prescription**: on a new prescription, copies the treatment part (medicines, diagnosis, investigations,
   advice, next visit) of the patient's latest prescription with this doctor; this visit's complaints, findings and
   vitals stay empty.
+- **Test tick boxes** (under *Investigations*): ticking a test adds it to the investigations field on its own line,
+  unticking removes it, and the boxes follow what the doctor types (or a template fills). Two groups: *You often order*
+  (the doctor's 10 most frequent tests from their last 200 final prescriptions) and *Common in {specialty}* (from
+  `App\Services\CommonInvestigations`, matched by keyword in the doctor's specialty names, e.g. "cardio", "gyn",
+  "ortho"; the general list when nothing matches). No test is shown twice. The field stays free text and prints one
+  test per line. The lists are a picking aid, not clinical guidance.
 - **Medicine dropdown**: the medicine field is a searchable dropdown of the doctor's medicine list showing the printed
   name with generic name and company (type a brand, generic or company to filter; arrow keys and Enter to pick). Picking a medicine fills its usual dose, timing and duration into empty fields. A name
   that is not on the list shows *+ Add "…" to the medicine list*, which saves it (doctor only, from the writer) and
