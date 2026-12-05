@@ -7,6 +7,7 @@ use App\Http\Requests\Doctor\SavePrescriptionIntakeRequest;
 use App\Models\Appointment;
 use App\Models\DoctorProfile;
 use App\Models\Prescription;
+use App\Services\CommonPhrases;
 use App\Services\DoctorAccess;
 use App\Services\DoctorWorkspace;
 use App\Services\PrescriptionService;
@@ -53,6 +54,7 @@ class PrescriptionIntakeController extends Controller
             'patient' => $appointment->patient,
             'intake' => $draft ?? new Prescription(['patient_age' => $previous?->patient_age, 'patient_sex' => $previous?->patient_sex]),
             'doctorProfile' => $profile,
+            'complaintSuggestions' => CommonPhrases::suggestionsFor($profile, CommonPhrases::KIND_COMPLAINTS),
         ]);
     }
 

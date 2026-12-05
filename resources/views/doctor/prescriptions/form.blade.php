@@ -115,6 +115,9 @@
                                 <label class="form-label" for="{{ $field }}">{{ $label }}</label>
                                 <textarea class="form-control @error($field) is-invalid @enderror" id="{{ $field }}" name="{{ $field }}" rows="{{ $rows }}" placeholder="{{ $placeholder }}">{{ old($field, $prescription->{$field}) }}</textarea>
                                 @error($field)<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                @if ($field === 'complaints')
+                                    @include('doctor.prescriptions.partials.phrase-picks', ['target' => 'complaints', 'suggestions' => $complaintSuggestions])
+                                @endif
                                 @if ($field === 'investigations')
                                     @include('doctor.prescriptions.partials.test-picks', ['suggestions' => $testSuggestions])
                                 @endif
@@ -154,6 +157,7 @@
                                 <label class="form-label" for="advice">Advice</label>
                                 <textarea class="form-control @error('advice') is-invalid @enderror" id="advice" name="advice" rows="3" placeholder="Plenty of fluids and rest">{{ old('advice', $prescription->advice) }}</textarea>
                                 @error('advice')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                @include('doctor.prescriptions.partials.phrase-picks', ['target' => 'advice', 'suggestions' => $adviceSuggestions])
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label" for="next_visit">Next visit</label>

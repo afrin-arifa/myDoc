@@ -6240,6 +6240,10 @@ dd > a:not([class]),
     padding: 0.65rem 0.75rem;
 }
 
+.rx-phrase-picks {
+    max-height: 12rem;
+}
+
 .rx-test-picks__tools {
     align-items: center;
     display: flex;

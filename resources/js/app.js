@@ -1077,6 +1077,44 @@ if (rxWriter) {
     });
 }
 
+// Complaint and advice tick boxes: ticking adds the line to the field, unticking removes it, and the boxes follow
+// what is typed. A line counts as ticked when it starts with the phrase, so "Fever for 3 days" ticks "Fever".
+document.querySelectorAll("[data-rx-phrase-picks]").forEach((picks) => {
+    const field = document.getElementById(picks.dataset.rxPhraseTarget);
+    if (!field) {
+        return;
+    }
+    const separators = picks.hasAttribute("data-rx-phrase-commas") ? /[\r\n,;]+/ : /[\r\n]+/;
+    const linesIn = () => field.value.split(separators).map((line) => line.trim()).filter((line) => line !== "");
+    const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const hasPhrase = (line, phrase) => new RegExp(`^${escape(phrase)}(?![\\p{L}\\p{N}])`, "iu").test(line);
+    const boxes = () => picks.querySelectorAll("[data-rx-phrase-pick]");
+    const sync = () => {
+        const lines = linesIn();
+        boxes().forEach((box) => {
+            box.checked = lines.some((line) => hasPhrase(line, box.value));
+        });
+    };
+
+    picks.addEventListener("change", (event) => {
+        const box = event.target.closest("[data-rx-phrase-pick]");
+        if (!box) {
+            return;
+        }
+        const lines = linesIn();
+        if (box.checked) {
+            if (!lines.some((line) => hasPhrase(line, box.value))) {
+                field.value = [...lines, box.value].join("\n");
+            }
+        } else {
+            field.value = lines.filter((line) => !hasPhrase(line, box.value)).join("\n");
+        }
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    field.addEventListener("input", sync);
+    sync();
+});
+
 // Submit buttons that need a confirmation of their own (the form's other buttons do not).
 document.querySelectorAll("button[data-confirm-submit]").forEach((button) => {
     button.addEventListener("click", (event) => {

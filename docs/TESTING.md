@@ -2,7 +2,7 @@
 
 ## Setup
 
-- **PHPUnit 12**, feature tests only in practice (`tests/Feature`, ~90 classes, 830 tests). `tests/Unit` holds only
+- **PHPUnit 12**, feature tests only in practice (`tests/Feature`, ~91 classes, 834 tests). `tests/Unit` holds only
   the example test.
 - Tests run on **in-memory SQLite** (`phpunit.xml`: `DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). They never
   touch the MySQL database. PHP 8.5 must have `pdo_sqlite`.
@@ -47,7 +47,7 @@ npm run build                                               # make sure assets c
 | Waiting list | `WaitlistTest` |
 | Staff-created patients | `WalkInPatientTest`, `PatientLookupTest`, `DoctorPatientListTest` |
 | Announcements | `DoctorAnnouncementTest` |
-| Prescriptions | `PrescriptionPadTest`, `PrescriptionTest`, `PatientNumberTest`, `DoctorMedicineTest`, `VisitPreparationTest` |
+| Prescriptions | `PrescriptionPadTest`, `PrescriptionTest`, `PrescriptionPhrasePicksTest`, `PatientNumberTest`, `DoctorMedicineTest`, `VisitPreparationTest` |
 | Payments | `PaymentTest` (uses `FakePaymentGateway`; never a real gateway) |
 | Medical records | `MedicalDocumentPatientTest`, `MedicalDocumentDoctorAccessTest`, `MedicalDocumentAdminTest`, `MedicalDocumentPreviewTest`, `MedicalDocumentDoctorCardsTest` |
 | Notifications | `AppointmentEmailNotificationTest`, `AppointmentEmailQueueRecoveryTest`, `AppointmentSmsNotificationTest`, `AppointmentSmsDeliveryTest`, `AppointmentSmsReminderTest`, `BulkSmsBdDeliveryOutcomeTest`, `SmsPreferenceTest`, `AdminSmsIssuesTest` |

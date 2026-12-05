@@ -308,7 +308,7 @@ class PrescriptionTest extends TestCase
             ->assertSee('Copied the medicines')
             ->assertSee('placeholder="Tab. Napa 500 mg" value="Tab. Napa 500 mg"', false)
             ->assertSee('>Plenty of fluids and rest</textarea>', false)
-            ->assertDontSee('Headache');
+            ->assertSee('placeholder="Fever for 3 days"></textarea>', false);
     }
 
     public function test_finalising_tells_the_patient_without_revealing_the_prescription(): void

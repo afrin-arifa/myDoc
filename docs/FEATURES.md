@@ -339,6 +339,13 @@ patients and admins get 403).
   doctor's last 200 final prescriptions) then the rest of the list. A search box filters them; a name not on the list
   shows *Add "…"*, which saves it to the list and ticks it. A test removed from the list is never suggested again.
   The field stays free text and prints one test per line.
+- **Complaint and advice tick boxes** (under *Chief complaints* and *Advice*, and under complaints when an assistant
+  prepares the visit): ticking adds the line to the field, unticking removes it, and the boxes follow what is typed. A
+  line counts as ticked when it starts with the phrase, so *Fever for 3 days* ticks *Fever*. First come the doctor's
+  own lines (*You often write* / *Your usual advice*: up to 10 lines written at least twice in their last 200 final
+  prescriptions; complaints are counted without their duration and may be split by commas, advice only by lines),
+  then up to 16 common lines for the doctor's specialty followed by general ones (`CommonPhrases`, matched by keyword
+  like the test lists). Nothing is stored: the boxes are worked out from past prescriptions each time.
 - **Medicine dropdown**: the medicine field is a searchable dropdown of the doctor's medicine list showing the printed
   name with generic name and company (type a brand, generic or company to filter; arrow keys and Enter to pick). Picking a medicine fills its usual dose, timing and duration into empty fields. A name
   that is not on the list shows *+ Add "…" to the medicine list*, which saves it (doctor only, from the writer) and

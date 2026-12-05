@@ -12,6 +12,7 @@ use App\Models\Prescription;
 use App\Models\PrescriptionTemplate;
 use App\Models\User;
 use App\Services\CommonInvestigations;
+use App\Services\CommonPhrases;
 use App\Services\DoctorAccess;
 use App\Services\DoctorAppointmentService;
 use App\Services\DoctorWorkspace;
@@ -240,6 +241,8 @@ class PrescriptionController extends Controller
                 ->limit(self::SUMMARY_LIMIT)
                 ->get(),
             'testSuggestions' => CommonInvestigations::suggestionsFor($profile),
+            'complaintSuggestions' => CommonPhrases::suggestionsFor($profile, CommonPhrases::KIND_COMPLAINTS),
+            'adviceSuggestions' => CommonPhrases::suggestionsFor($profile, CommonPhrases::KIND_ADVICE),
             'allergyGroups' => MedicineSafety::ALLERGY_GROUPS,
         ];
     }

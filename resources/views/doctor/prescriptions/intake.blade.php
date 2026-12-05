@@ -60,6 +60,7 @@
                         <div class="mt-3">
                             <label class="form-label" for="complaints">Chief complaints</label>
                             <textarea class="form-control @error('complaints') is-invalid @enderror" id="complaints" name="complaints" rows="3" placeholder="Fever for 3 days">{{ old('complaints', $intake->complaints) }}</textarea>
+                            @include('doctor.prescriptions.partials.phrase-picks', ['target' => 'complaints', 'suggestions' => $complaintSuggestions])
                         </div>
                         <div class="rx-writer-actions">
                             <button class="btn btn-primary" type="submit"><i class="fa-solid fa-clipboard-check me-1" aria-hidden="true"></i>Save for the doctor</button>

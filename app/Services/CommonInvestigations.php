@@ -141,7 +141,7 @@ class CommonInvestigations
         $names = collect($specialtyNames)->map(fn (string $name): string => mb_strtolower($name));
 
         $tests = collect(self::BY_SPECIALTY)
-            ->filter(fn (array $group): bool => $names->contains(fn (string $name): bool => self::matches($name, $group[0])))
+            ->filter(fn (array $group): bool => $names->contains(fn (string $name): bool => self::specialtyMatches($name, $group[0])))
             ->flatMap(fn (array $group): array => $group[1]);
 
         return ($tests->isEmpty() ? collect(self::GENERAL) : $tests)
@@ -191,7 +191,7 @@ class CommonInvestigations
      *
      * @param  list<string>  $keywords
      */
-    private static function matches(string $specialtyName, array $keywords): bool
+    public static function specialtyMatches(string $specialtyName, array $keywords): bool
     {
         foreach ($keywords as $keyword) {
             $found = mb_strlen($keyword) <= 3
