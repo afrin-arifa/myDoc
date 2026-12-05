@@ -36,6 +36,7 @@ use App\Http\Controllers\Doctor\DoctorSlotController;
 use App\Http\Controllers\Doctor\DoctorWaitlistController;
 use App\Http\Controllers\Doctor\GoogleCalendarController;
 use App\Http\Controllers\Doctor\PrescriptionController;
+use App\Http\Controllers\Doctor\PrescriptionIntakeController;
 use App\Http\Controllers\Doctor\PrescriptionPadController;
 use App\Http\Controllers\Doctor\PrescriptionTemplateController;
 use App\Http\Controllers\DoctorDirectoryController;
@@ -326,6 +327,8 @@ Route::middleware(['auth', 'role:assistant'])->prefix('assistant')->name('assist
         Route::get('/medical-documents/{document}/preview', [MedicalDocumentController::class, 'preview'])
             ->middleware('throttle:120,1')
             ->name('medical-documents.preview');
+        Route::get('/appointments/{appointment}/prepare', [PrescriptionIntakeController::class, 'edit'])->name('appointments.prepare');
+        Route::put('/appointments/{appointment}/prepare', [PrescriptionIntakeController::class, 'update'])->middleware('throttle:60,1')->name('appointments.prepare.update');
         Route::get('/prescriptions/{prescription}', [PrescriptionController::class, 'show'])->name('prescriptions.show');
         Route::get('/prescriptions/{prescription}/print', [PrescriptionController::class, 'print'])->name('prescriptions.print');
         Route::get('/payments', [DoctorPaymentController::class, 'index'])->name('payments.index');

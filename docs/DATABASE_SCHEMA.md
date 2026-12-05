@@ -1,7 +1,7 @@
 # Database Schema
 
-MySQL 8, database `mydoc`. Generated from the live schema (52 migration files: 3 Laravel base + 49 app, last:
-`2026_12_05_015308_add_details_and_common_medicines_to_doctor_medicines_table`). Every table has `id BIGINT UNSIGNED` primary
+MySQL 8, database `mydoc`. Generated from the live schema (53 migration files: 3 Laravel base + 50 app, last:
+`2026_12_05_021006_add_visit_preparation_and_medical_alerts`). Every table has `id BIGINT UNSIGNED` primary
 key unless noted. `created_at` / `updated_at` are Laravel timestamps.
 
 **Rules for changing the schema**
@@ -66,6 +66,8 @@ All people: patients, doctors, assistants and admins.
 | phone | varchar(30) NULL | New values stored as `8801XXXXXXXXX`; older free text kept |
 | sms_notifications_enabled | bool, default 0 | Opt-in for SMS |
 | address | text NULL | |
+| allergies | text NULL | Kept current by the doctor or assistant; printed on prescriptions |
+| chronic_conditions | text NULL | Long-term conditions; printed as "Hx" |
 | photo_path | varchar(255) NULL | Private disk path (patients, admins, assistants) |
 | role | enum `patient`,`doctor`,`admin`,`assistant`, default `patient`, **IX** | Set only by server code, never from input |
 | patient_number | varchar(16) NULL, **UQ** | Patients only, e.g. `P-10458` (`id + 10000`). Assigned once when the account is saved (`User::booted()`), never changed |
@@ -187,8 +189,11 @@ A prescription for one appointment. Drafts can change; finals never do.
 | superseded_at | timestamp NULL | Set when a newer version is finalised |
 | patient_age / patient_sex | varchar(20) / varchar(10) NULL | As printed; sex `male`, `female`, `other` |
 | vitals | json NULL | Keys `bp`, `pulse`, `temperature`, `weight`, `spo2` |
+| allergies / chronic_conditions | text NULL | Copy of the patient's record when written; never changes after finalising |
+| prepared_by / prepared_at | FK → users (set null) / timestamp NULL | Who entered age, sex, vitals and complaints before the visit |
 | complaints, examination, diagnosis, investigations, advice | text NULL | |
-| next_visit | varchar(100) NULL | |
+| next_visit | varchar(100) NULL | Printed text, e.g. "After 7 days" |
+| next_visit_on | date NULL | Follow-up date, used by *Book follow-up* |
 | pad | json NULL | Copy of the prescription pad when finalised (images copied to `prescription-pads/prescriptions/`) |
 | finalised_at | timestamp NULL | |
 | open_draft_appointment_id | **generated** NULL **UQ** | `appointment_id` while `draft` → one open draft per appointment |
@@ -414,7 +419,7 @@ Actions: `booked`, `confirmed`, `rejected`, `rescheduled`, `cancelled`, `started
 `availability_deleted`, `location_created`, `location_updated`, `location_deleted`, `waitlist_offered`,
 `waitlist_declined`, `waitlist_offer_expired`, `waitlist_withdrawn`, `waitlist_settings`, `document_uploaded`,
 `patient_registered`, `patient_password_reset`, `announcement_posted`, `announcement_removed`,
-`prescription_finalised`, `payment_recorded`, `payment_received` (system), `payment_refunded`.
+`prescription_finalised`, `prescription_prepared`, `payment_recorded`, `payment_received` (system), `payment_refunded`.
 
 ---
 

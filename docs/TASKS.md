@@ -25,6 +25,7 @@ Legend: ✅ done · 🟡 partly done · ⬜ not started
 | 2026-12-05 | Prescriptions phase 3 (templates, copy last, medicine autocomplete), prescription-ready email/SMS, admin read access; payments (counter, SSLCommerz online, refunds, receipts, staff and admin lists) |
 | 2026-12-05 | Medicine dropdown in the writer and a per-doctor medicine list kept by the doctor and assistants |
 | 2026-12-05 | Medicines with form, strength, company and generic name; 100 common medicines with remove-all / add-back |
+| 2026-12-05 | Faster visits: assistant prepares the visit, Finish visit and print with one-click follow-up, patient summary with allergies and conditions |
 
 ## 2. Known limitations
 
@@ -53,6 +54,8 @@ Legend: ✅ done · 🟡 partly done · ⬜ not started
 | B10 | QR / public verification link on printed prescriptions | ⬜ | Needs a decision: a public page conflicts with "no guest access"; QR needs a library |
 | B11 | Run an end-to-end SSLCommerz sandbox payment, then switch to live credentials | ⬜ | Register `${APP_URL}/payments/sslcommerz/ipn` as the IPN URL in the merchant panel |
 | B12 | Refunds through the SSLCommerz refund API (today refunds are done in the merchant panel and recorded in myDoc) | ⬜ | |
+| B14 | Quick typing in the medicine field (`napa 1+1+1 5d af`), template suggested by diagnosis | ⬜ | Next ideas from the doctor-automation list |
+| B15 | Automatic weekly slot generation, optional auto-confirm, daily brief for doctors, follow-up reminder SMS | ⬜ | |
 | B13 | Verify the 100 common medicines against a drug database (e.g. MedEx), or import a full one | ⬜ | Today's list is from general knowledge |
 
 ## 4. How to pick up a task

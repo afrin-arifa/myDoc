@@ -16,6 +16,11 @@ class SavePrescriptionRequest extends FormRequest
 
     public const INTENT_FINALISE = 'finalise';
 
+    /**
+     * Finalise, mark the appointment completed and go straight to printing.
+     */
+    public const INTENT_FINISH = 'finish';
+
     public function authorize(): bool
     {
         return $this->user()?->role === 'doctor';
@@ -24,7 +29,7 @@ class SavePrescriptionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'intent' => ['required', Rule::in([self::INTENT_SAVE, self::INTENT_FINALISE])],
+            'intent' => ['required', Rule::in([self::INTENT_SAVE, self::INTENT_FINALISE, self::INTENT_FINISH])],
             'patient_age' => ['nullable', 'string', 'max:20'],
             'patient_sex' => ['nullable', Rule::in(array_keys(Prescription::SEXES))],
             'vitals' => ['nullable', 'array:'.implode(',', array_keys(Prescription::VITALS))],
@@ -35,6 +40,9 @@ class SavePrescriptionRequest extends FormRequest
             'investigations' => ['nullable', 'string', 'max:1000'],
             'advice' => ['nullable', 'string', 'max:2000'],
             'next_visit' => ['nullable', 'string', 'max:100'],
+            'next_visit_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now()->addYear()->toDateString()],
+            'allergies' => ['nullable', 'string', 'max:1000'],
+            'chronic_conditions' => ['nullable', 'string', 'max:1000'],
             'items' => ['nullable', 'array', 'max:'.Prescription::MAX_ITEMS],
             'items.*' => ['array:medicine,dose,timing,duration_value,duration_unit,instructions'],
             'items.*.medicine' => ['nullable', 'string', 'max:150'],
@@ -58,11 +66,18 @@ class SavePrescriptionRequest extends FormRequest
             'items.*.duration_value' => 'duration',
             'items.*.duration_unit' => 'duration unit',
             'items.*.instructions' => 'instructions',
+            'next_visit_on' => 'follow-up date',
+            'chronic_conditions' => 'long-term conditions',
         ];
     }
 
     public function wantsToFinalise(): bool
     {
-        return $this->validated('intent') === self::INTENT_FINALISE;
+        return in_array($this->validated('intent'), [self::INTENT_FINALISE, self::INTENT_FINISH], true);
+    }
+
+    public function wantsToFinishVisit(): bool
+    {
+        return $this->validated('intent') === self::INTENT_FINISH;
     }
 }

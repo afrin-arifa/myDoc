@@ -30,7 +30,7 @@ class DoctorAccessAuthorizationTest extends TestCase
         'cancel_appointments', 'manage_schedule', 'manage_slots', 'view_patients', 'view_medical_documents',
         'preview_medical_documents', 'download_medical_documents', 'upload_medical_documents', 'register_patients',
         'manage_announcements', 'view_prescriptions', 'view_payments', 'record_payments',
-        'manage_medicines',
+        'manage_medicines', 'prepare_prescriptions',
     ];
 
     private const ASSISTANT_DENIED = [
@@ -48,6 +48,7 @@ class DoctorAccessAuthorizationTest extends TestCase
         'view_medical_documents', 'preview_medical_documents', 'download_medical_documents', 'edit_doctor_profile',
         'manage_google_calendar', 'register_patients', 'manage_announcements', 'write_prescriptions', 'view_prescriptions',
         'view_payments', 'record_payments', 'refund_payments', 'manage_medicines',
+        'prepare_prescriptions',
     ];
 
     private DoctorAccess $access;

@@ -65,8 +65,20 @@
             @if ($prescription->exists) @method('PUT') @endif
             {{-- Set by the buttons below: the submit button itself is disabled while sending, so it carries no value. --}}
             <input type="hidden" name="intent" value="save" data-rx-intent>
+            @if ($prescription->prepared_at)
+                <x-ui.alert type="info" role="status">
+                    <i class="fa-solid fa-clipboard-check me-1" aria-hidden="true"></i>Prepared by {{ $prescription->preparer?->name ?? 'your assistant' }} at {{ $prescription->prepared_at->format('g:i A') }}: age, sex, vitals and complaints are filled in. Check them, then write the diagnosis and medicines.
+                </x-ui.alert>
+            @endif
             <div class="row g-4">
                 <div class="col-xl-5">
+                    <section class="doctor-panel mb-4 rx-alerts-panel" aria-labelledby="rx-alerts-heading">
+                        <h2 class="doctor-panel__title mb-3" id="rx-alerts-heading">Alerts</h2>
+                        <x-prescriptions.alert-fields :allergies="$prescription->exists ? ($prescription->allergies ?? $patient->allergies) : $patient->allergies" :conditions="$prescription->exists ? ($prescription->chronic_conditions ?? $patient->chronic_conditions) : $patient->chronic_conditions" />
+                    </section>
+                    <div class="mb-4">
+                        @include('doctor.prescriptions.partials.patient-summary')
+                    </div>
                     <section class="doctor-panel" aria-labelledby="rx-notes-heading">
                         <h2 class="doctor-panel__title mb-3" id="rx-notes-heading">Patient and findings</h2>
                         <div class="row g-3">
@@ -140,14 +152,24 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label" for="next_visit">Next visit</label>
-                                <input class="form-control @error('next_visit') is-invalid @enderror" id="next_visit" name="next_visit" maxlength="100" placeholder="After 7 days" value="{{ old('next_visit', $prescription->next_visit) }}">
+                                <input class="form-control @error('next_visit') is-invalid @enderror" id="next_visit" name="next_visit" maxlength="100" placeholder="After 7 days" value="{{ old('next_visit', $prescription->next_visit) }}" data-rx-next-visit>
                                 @error('next_visit')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <label class="form-label small mt-2 mb-1" for="next_visit_on">Follow-up date</label>
+                                <input class="form-control form-control-sm @error('next_visit_on') is-invalid @enderror" id="next_visit_on" name="next_visit_on" type="date" value="{{ old('next_visit_on', $prescription->next_visit_on?->toDateString()) }}" data-rx-next-visit-on>
+                                @error('next_visit_on')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="col-12 rx-next-visit-choices" aria-label="Quick next visit">
+                                @foreach (App\Models\Prescription::NEXT_VISIT_CHOICES as $label => $days)
+                                    <button class="btn btn-sm btn-outline-secondary" type="button" data-rx-next-visit-choice="{{ $label }}" data-days="{{ $days }}" data-date="{{ today()->addDays($days)->toDateString() }}">{{ $label }}</button>
+                                @endforeach
+                                <button class="btn btn-sm btn-link" type="button" data-rx-next-visit-clear>No follow-up</button>
                             </div>
                         </div>
 
                         <div class="rx-writer-actions">
                             <button class="btn btn-outline-primary" type="submit" data-rx-intent-value="save"><i class="fa-regular fa-floppy-disk me-1" aria-hidden="true"></i>Save draft</button>
-                            <button class="btn btn-primary" type="submit" data-rx-intent-value="finalise" data-confirm-submit="Finalise this prescription? It can't be edited afterwards; you can still make a revised version."><i class="fa-solid fa-check me-1" aria-hidden="true"></i>Finalise</button>
+                            <button class="btn btn-outline-primary" type="submit" data-rx-intent-value="finalise" data-confirm-submit="Finalise this prescription? It can't be edited afterwards; you can still make a revised version."><i class="fa-solid fa-check me-1" aria-hidden="true"></i>Finalise only</button>
+                            <button class="btn btn-primary" type="submit" data-rx-intent-value="finish" data-confirm-submit="Finish the visit? The prescription becomes final{{ $appointment->status === 'confirmed' ? ', the appointment is marked completed' : '' }} and the print page opens."><i class="fa-solid fa-flag-checkered me-1" aria-hidden="true"></i>Finish visit and print</button>
                             @if ($prescription->exists)
                                 <a class="btn btn-outline-secondary" href="{{ route('doctor.prescriptions.show', $prescription) }}"><i class="fa-regular fa-eye me-1" aria-hidden="true"></i>Preview</a>
                                 <button class="btn btn-link text-danger ms-auto" type="submit" form="discard-prescription">Discard draft</button>

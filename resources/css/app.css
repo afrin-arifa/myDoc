@@ -6537,3 +6537,66 @@ dd > a:not([class]),
     display: block;
     font-size: 0.78rem;
 }
+
+.rx-print-toolbar__status {
+    color: var(--bs-success, #17663a);
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin: 0;
+}
+
+/* Faster visits: alerts, patient history, follow-up choices */
+.rx-allergy {
+    border: 1.5px solid #b4231a;
+    border-radius: 2px;
+    color: #b4231a;
+    font-size: 9.5pt;
+    margin-bottom: 3mm !important;
+    padding: 1mm 2mm;
+    white-space: pre-line;
+}
+
+.rx-alert-fields {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.rx-alerts-panel:has(#allergies:not(:placeholder-shown)) {
+    border-left: 4px solid #b4231a;
+}
+
+.rx-summary__heading {
+    color: var(--mydoc-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.5rem;
+    text-transform: uppercase;
+}
+
+.rx-summary__item {
+    border-bottom: 1px solid var(--mydoc-line);
+    padding: 0.5rem 0;
+
+    &:last-of-type {
+        border-bottom: 0;
+    }
+}
+
+.rx-summary__document {
+    align-items: flex-start;
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.35rem 0;
+
+    i {
+        color: var(--mydoc-primary);
+        margin-top: 0.2rem;
+    }
+}
+
+.rx-next-visit-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}

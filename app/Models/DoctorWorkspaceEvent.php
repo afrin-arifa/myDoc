@@ -79,6 +79,9 @@ class DoctorWorkspaceEvent extends Model
     /** A prescription was finalised (context: prescription id, number and version). */
     public const ACTION_PRESCRIPTION_FINALISED = 'prescription_finalised';
 
+    /** Age, sex, vitals and complaints were entered before the visit (usually by an assistant). */
+    public const ACTION_PRESCRIPTION_PREPARED = 'prescription_prepared';
+
     /** Staff recorded a payment taken at the clinic counter. */
     public const ACTION_PAYMENT_RECORDED = 'payment_recorded';
 
@@ -107,7 +110,7 @@ class DoctorWorkspaceEvent extends Model
         self::ACTION_WAITLIST_OFFERED, self::ACTION_WAITLIST_DECLINED, self::ACTION_WAITLIST_OFFER_EXPIRED,
         self::ACTION_WAITLIST_WITHDRAWN, self::ACTION_WAITLIST_SETTINGS, self::ACTION_DOCUMENT_UPLOADED,
         self::ACTION_PATIENT_REGISTERED, self::ACTION_PATIENT_PASSWORD_RESET, self::ACTION_ANNOUNCEMENT_POSTED,
-        self::ACTION_ANNOUNCEMENT_REMOVED, self::ACTION_PRESCRIPTION_FINALISED,
+        self::ACTION_ANNOUNCEMENT_REMOVED, self::ACTION_PRESCRIPTION_FINALISED, self::ACTION_PRESCRIPTION_PREPARED,
         self::ACTION_PAYMENT_RECORDED, self::ACTION_PAYMENT_RECEIVED, self::ACTION_PAYMENT_REFUNDED,
     ];
 

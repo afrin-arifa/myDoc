@@ -21,12 +21,15 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'patient_age',
     'patient_sex',
     'vitals',
+    'allergies',
+    'chronic_conditions',
     'complaints',
     'examination',
     'diagnosis',
     'investigations',
     'advice',
     'next_visit',
+    'next_visit_on',
 ])]
 class Prescription extends Model
 {
@@ -66,6 +69,26 @@ class Prescription extends Model
     ];
 
     /**
+     * Fields an assistant may fill in before the visit. Everything else is the doctor's.
+     *
+     * @var list<string>
+     */
+    public const INTAKE_FIELDS = ['patient_age', 'patient_sex', 'vitals', 'complaints', 'allergies', 'chronic_conditions'];
+
+    /**
+     * One-tap next-visit choices: label printed and days from today.
+     *
+     * @var array<string, int>
+     */
+    public const NEXT_VISIT_CHOICES = [
+        'After 3 days' => 3,
+        'After 7 days' => 7,
+        'After 14 days' => 14,
+        'After 1 month' => 30,
+        'After 3 months' => 90,
+    ];
+
+    /**
      * Most medicine lines one prescription may hold.
      */
     public const MAX_ITEMS = 30;
@@ -98,6 +121,14 @@ class Prescription extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_id');
+    }
+
+    /**
+     * The assistant (or doctor) who entered age, sex, vitals and complaints before the visit.
+     */
+    public function preparer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'prepared_by');
     }
 
     public function items(): HasMany
@@ -205,6 +236,8 @@ class Prescription extends Model
             'version' => 'integer',
             'finalised_at' => 'datetime',
             'superseded_at' => 'datetime',
+            'prepared_at' => 'datetime',
+            'next_visit_on' => 'date',
         ];
     }
 }

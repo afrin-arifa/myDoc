@@ -84,6 +84,51 @@ class PrescriptionService
     }
 
     /**
+     * Prepare the visit before the doctor sees the patient: age, sex, vitals, complaints, allergies and conditions on
+     * the appointment's draft (created when there is none). Nothing the doctor wrote (diagnosis, medicines, advice)
+     * is touched, and only the doctor can finalise.
+     *
+     * @param  array<string, mixed>  $intake  Validated intake fields (see SavePrescriptionIntakeRequest).
+     */
+    public function saveIntake(User $actor, Appointment $appointment, array $intake, ?DoctorProfile $doctorProfile = null): Prescription
+    {
+        $doctorProfile = $this->workspace->authorize($actor, $doctorProfile, DoctorAccess::PREPARE_PRESCRIPTIONS);
+
+        return DB::transaction(function () use ($actor, $appointment, $intake, $doctorProfile): Prescription {
+            $locked = $this->lockAppointment($doctorProfile, $appointment->id);
+
+            $prescription = Prescription::query()
+                ->where('appointment_id', $locked->id)
+                ->where('status', Prescription::STATUS_DRAFT)
+                ->lockForUpdate()
+                ->first();
+
+            if ($prescription === null) {
+                if (Prescription::query()->where('appointment_id', $locked->id)->current()->exists()) {
+                    throw ValidationException::withMessages(['prescription' => 'The doctor has already finalised the prescription for this visit.']);
+                }
+
+                $prescription = new Prescription;
+                $prescription->forceFill([
+                    'appointment_id' => $locked->id,
+                    'doctor_profile_id' => $doctorProfile->id,
+                    'patient_id' => $locked->patient_id,
+                    'doctor_location_id' => $locked->slot->doctor_location_id,
+                ]);
+            }
+
+            $this->fillIntake($prescription, collect($intake)->only(Prescription::INTAKE_FIELDS)->all());
+            $prescription->forceFill(['prepared_by' => $actor->id, 'prepared_at' => now()])->save();
+
+            $this->events->record($actor, $doctorProfile, DoctorWorkspaceEvent::ACTION_PRESCRIPTION_PREPARED, appointment: $locked, context: [
+                'prescription_id' => $prescription->id,
+            ]);
+
+            return $prescription;
+        });
+    }
+
+    /**
      * Finalise a draft: it gets its number and a copy of the doctor's pad, and can no longer change. A revision
      * replaces the version it corrects.
      */
@@ -193,14 +238,8 @@ class PrescriptionService
      */
     private function fill(Prescription $prescription, array $content): void
     {
-        $vitals = collect($content['vitals'] ?? [])
-            ->only(array_keys(Prescription::VITALS))
-            ->map(fn (mixed $value): ?string => filled($value) ? trim((string) $value) : null)
-            ->filter()
-            ->all();
-
-        $prescription->fill(collect($content)->only($prescription->getFillable())->except('vitals')->all());
-        $prescription->vitals = $vitals === [] ? null : $vitals;
+        $this->fillIntake($prescription, $content);
+        $prescription->fill(collect($content)->only(array_diff($prescription->getFillable(), Prescription::INTAKE_FIELDS))->all());
         $prescription->save();
 
         $prescription->items()->delete();
@@ -216,6 +255,33 @@ class PrescriptionService
                 'duration_unit' => $item['duration_unit'] ?? null,
                 'instructions' => filled($item['instructions'] ?? null) ? trim($item['instructions']) : null,
             ]));
+    }
+
+    /**
+     * Age, sex, vitals, complaints, allergies and conditions. Allergies and conditions are also kept on the patient's
+     * record, so the next prescription (with any doctor caring for them) starts with them.
+     *
+     * @param  array<string, mixed>  $content
+     */
+    private function fillIntake(Prescription $prescription, array $content): void
+    {
+        $prescription->fill(collect($content)->only(array_diff(Prescription::INTAKE_FIELDS, ['vitals']))->all());
+
+        if (array_key_exists('vitals', $content)) {
+            $vitals = collect($content['vitals'] ?? [])
+                ->only(array_keys(Prescription::VITALS))
+                ->map(fn (mixed $value): ?string => filled($value) ? trim((string) $value) : null)
+                ->filter()
+                ->all();
+            $prescription->vitals = $vitals === [] ? null : $vitals;
+        }
+
+        $alerts = collect($content)->only(['allergies', 'chronic_conditions']);
+
+        if ($alerts->isNotEmpty()) {
+            $patient = User::query()->whereKey($prescription->patient_id)->lockForUpdate()->firstOrFail();
+            $patient->forceFill($alerts->map(fn (?string $value): ?string => filled($value) ? trim($value) : null)->all())->save();
+        }
     }
 
     /**

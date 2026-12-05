@@ -1,6 +1,6 @@
 # Route Map
 
-All routes are in [routes/web.php](../routes/web.php). Generated from `php artisan route:list --except-vendor` (216 routes, including the `/up` health check). Regenerate this file when routes change.
+All routes are in [routes/web.php](../routes/web.php). Generated from `php artisan route:list --except-vendor` (218 routes, including the `/up` health check). Regenerate this file when routes change.
 
 - Every route also runs the `web` group: security headers, numbered-URL redirect, the one-time-password gate and session/password binding (except the payment gateway callbacks, which run without session and CSRF).
 - Parameters such as `{appointment}` take the 7-letter URL code (old numeric ids still work); `{doctor}` on `/doctors/...` takes the doctor's slug.
@@ -210,6 +210,8 @@ All routes are in [routes/web.php](../routes/web.php). Generated from `php artis
 | DELETE | `/assistant/doctors/{doctorProfile}/medicines/{medicine}` | assistant.workspace.medicines.destroy | `Doctor\DoctorMedicineController@destroy` | auth, role:assistant, works-for-doctor |
 | POST | `/assistant/doctors/{doctorProfile}/medicines/common/remove` | assistant.workspace.medicines.common.remove | `Doctor\DoctorMedicineController@removeCommon` | auth, role:assistant, works-for-doctor, throttle:10,1 |
 | POST | `/assistant/doctors/{doctorProfile}/medicines/common/restore` | assistant.workspace.medicines.common.restore | `Doctor\DoctorMedicineController@restoreCommon` | auth, role:assistant, works-for-doctor, throttle:10,1 |
+| GET | `/assistant/doctors/{doctorProfile}/appointments/{appointment}/prepare` | assistant.workspace.appointments.prepare | `Doctor\PrescriptionIntakeController@edit` | auth, role:assistant, works-for-doctor |
+| PUT | `/assistant/doctors/{doctorProfile}/appointments/{appointment}/prepare` | assistant.workspace.appointments.prepare.update | `Doctor\PrescriptionIntakeController@update` | auth, role:assistant, works-for-doctor, throttle:60,1 |
 
 ## Admin (`role:admin`)
 

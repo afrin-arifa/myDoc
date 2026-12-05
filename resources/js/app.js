@@ -508,6 +508,10 @@ document.querySelectorAll(".modal[data-show-on-load]").forEach((dialog) => Modal
 
 // Print buttons on printable pages.
 document.querySelectorAll("[data-print-page]").forEach((button) => button.addEventListener("click", () => window.print()));
+// "Finish visit" lands on the print page: open the print dialog straight away.
+if (document.body.hasAttribute("data-auto-print")) {
+    window.addEventListener("load", () => window.print());
+}
 
 // Prescription pages shown on screen: the real-size page scaled down to fit its container.
 const fitRxPreview = (container) => {
@@ -862,6 +866,18 @@ if (rxWriter) {
             event.preventDefault();
             chooseOption(option.closest(".rx-medicine-picker").querySelector("[data-rx-medicine-input]"), option);
         }
+    });
+
+    // Next visit: one tap fills both the printed text and the follow-up date used to book it.
+    rxWriter.querySelectorAll("[data-rx-next-visit-choice]").forEach((button) => {
+        button.addEventListener("click", () => {
+            rxWriter.querySelector("[data-rx-next-visit]").value = button.dataset.rxNextVisitChoice;
+            rxWriter.querySelector("[data-rx-next-visit-on]").value = button.dataset.date;
+        });
+    });
+    rxWriter.querySelector("[data-rx-next-visit-clear]")?.addEventListener("click", () => {
+        rxWriter.querySelector("[data-rx-next-visit]").value = "";
+        rxWriter.querySelector("[data-rx-next-visit-on]").value = "";
     });
 
     rxWriter.querySelectorAll("[data-rx-quick-dose]").forEach((button) => {

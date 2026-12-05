@@ -243,4 +243,12 @@ class User extends Authenticatable
             'temporary_password_expires_at' => 'datetime',
         ];
     }
+
+    /**
+     * Allergies and long-term conditions the patient has on record, for the prescription writer and summary.
+     */
+    public function hasMedicalAlerts(): bool
+    {
+        return filled($this->allergies) || filled($this->chronic_conditions);
+    }
 }

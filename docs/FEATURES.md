@@ -12,7 +12,8 @@ Contents: [Accounts](#1-accounts) · [Doctor onboarding](#2-doctor-onboarding) �
 [Medical records](#14-medical-records) · [Announcements](#15-announcements-notices) · [Photos](#16-photos) ·
 [Audit log](#17-workspace-audit-log) · [Data isolation](#18-doctor-data-isolation) ·
 [Patient numbers](#19-patient-numbers) · [Prescription pad](#20-prescription-pad) ·
-[Prescriptions](#21-prescriptions) · [Payments](#22-payments)
+[Prescriptions](#21-prescriptions) · [Payments](#22-payments) ·
+[Faster visits](#23-faster-visits)
 
 ---
 
@@ -386,4 +387,27 @@ patients and admins get 403).
 - **Lists**: *Payments* in the doctor and assistant workspace (today's collection by default, date range and method
   filters, totals per method); *Admin → Payments* (all payments, totals per status, filters, review queue).
 - Prescriptions and appointments never depend on payment.
+
+## 23. Faster visits
+
+Three changes that cut the doctor's work per patient.
+
+- **Assistant prepares the visit** (`PrescriptionIntakeController`, `PrescriptionService::saveIntake()`,
+  `DoctorAccess::PREPARE_PRESCRIPTIONS`): on a confirmed or completed appointment the assistant's *Prescription* panel
+  shows *Prepare visit*. They enter age, sex, vitals, chief complaints, allergies and long-term conditions; this creates
+  (or updates) the appointment's draft and records `prepared_by` / `prepared_at` and the audit event
+  `prescription_prepared`. Nothing else is touched: diagnosis, medicines and advice stay the doctor's, assistants never
+  see the draft itself, and only the doctor finalises. The doctor's appointment page and writer show *Prepared by
+  Asha at 10:05*. Not possible once the prescription is final.
+- **Finish visit and print** (writer, intent `finish`): finalises the prescription, marks a confirmed appointment
+  completed (audit `completed`) and opens the print page, which starts the print dialog by itself. *Finalise only*
+  remains for finalising without these steps. Next visit has one-tap choices (3, 7, 14 days, 1 or 3 months) that fill
+  the printed text and the follow-up date (`next_visit_on`, at most a year ahead). The prescription page then offers
+  *Book follow-up for Mon, Dec 12*, opening the booking form for that day as a follow-up of this visit (doctor or
+  assistant), until a follow-up is booked.
+- **Patient summary and alerts**: the writer starts with an *Alerts* panel (allergies, long-term conditions) and a
+  *Patient history* panel (last 5 prescriptions from this doctor with diagnosis and medicines, latest 5 reports with
+  download links). Allergies and conditions are saved on the patient's record (`users.allergies`,
+  `users.chronic_conditions`) so every later prescription starts with them, and copied onto the prescription, which
+  prints them: a boxed **Allergy** line and **Hx** in the notes column.
 

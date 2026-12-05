@@ -39,7 +39,7 @@ doctors) and **admin**. Server-rendered Laravel + Blade; no API, no SPA.
 
 ```bash
 composer run dev                              # server + queue + scheduler + logs + Vite
-php artisan test --compact                    # full suite (805 tests)
+php artisan test --compact                    # full suite (811 tests)
 php artisan test --compact --filter=Name      # narrow run
 vendor/bin/pint --dirty --format agent        # format changed PHP (required after PHP edits)
 npm run build                                 # rebuild assets (needed if a view change "does not show")

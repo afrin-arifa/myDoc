@@ -204,6 +204,16 @@ class DoctorAppointmentController extends Controller
             ->get(['id', 'appointment_id', 'status', 'number', 'version', 'revision_of_id', 'finalised_at', 'superseded_at', 'updated_at']);
         $currentPrescription = $prescriptions->first(fn (Prescription $prescription): bool => $prescription->isFinal());
         $draftPrescription = $prescriptions->first(fn (Prescription $prescription): bool => $prescription->isDraft());
+        $preparedDraft = Prescription::query()
+            ->where('appointment_id', $appointment->id)
+            ->where('status', Prescription::STATUS_DRAFT)
+            ->whereNotNull('prepared_at')
+            ->with('preparer:id,name')
+            ->first(['id', 'prepared_by', 'prepared_at']);
+        $canPrepareVisit = $this->workspace->inAssistantWorkspace()
+            && in_array($appointment->status, Prescription::WRITABLE_APPOINTMENT_STATUSES, true)
+            && $currentPrescription === null
+            && $this->access->canActFor($request->user(), $appointment->slot->doctorProfile, DoctorAccess::PREPARE_PRESCRIPTIONS);
 
         $doctorProfile = $appointment->slot->doctorProfile;
         $canViewPayments = $this->access->canActFor($request->user(), $doctorProfile, DoctorAccess::VIEW_PAYMENTS);
@@ -213,7 +223,7 @@ class DoctorAppointmentController extends Controller
         [$amountDue, $notPayableReason] = $paymentService->amountDue($appointment);
 
         return view('doctor.appointments.show', [
-            ...compact('appointment', 'canStart', 'canBookFollowUp', 'canWritePrescription', 'currentPrescription', 'draftPrescription'),
+            ...compact('appointment', 'canStart', 'canBookFollowUp', 'canWritePrescription', 'currentPrescription', 'draftPrescription', 'preparedDraft', 'canPrepareVisit'),
             'canViewPayments' => $canViewPayments,
             'payments' => $payments,
             'amountDue' => $amountDue,

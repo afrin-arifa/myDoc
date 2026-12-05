@@ -31,6 +31,9 @@
                         <span class="badge rounded-pill text-bg-success align-self-center">Final</span>
                     @endif
                     <a class="btn btn-primary" href="{{ $workspace->url('doctor.prescriptions.print', $prescription) }}" target="_blank" rel="noopener"><i class="fa-solid fa-print me-1" aria-hidden="true"></i>Print</a>
+                    @if ($canBookFollowUp)
+                        <a class="btn btn-outline-primary" href="{{ $workspace->url('doctor.appointments.create', ['follow_up' => $prescription->appointment->getRouteKey(), 'date' => $prescription->next_visit_on->toDateString()]) }}"><i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i>Book follow-up for {{ $prescription->next_visit_on->format('D, M j') }}</a>
+                    @endif
                     @if ($canWrite && $isCurrent)
                         @if ($prescription->pendingRevision)
                             <a class="btn btn-outline-primary" href="{{ route('doctor.prescriptions.edit', $prescription->pendingRevision) }}">Continue revision</a>

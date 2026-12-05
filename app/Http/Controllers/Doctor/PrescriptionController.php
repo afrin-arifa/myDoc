@@ -7,15 +7,17 @@ use App\Http\Requests\Doctor\SavePrescriptionRequest;
 use App\Models\Appointment;
 use App\Models\DoctorMedicine;
 use App\Models\DoctorProfile;
+use App\Models\MedicalDocument;
 use App\Models\Prescription;
 use App\Models\PrescriptionTemplate;
+use App\Models\User;
 use App\Services\DoctorAccess;
+use App\Services\DoctorAppointmentService;
 use App\Services\DoctorWorkspace;
 use App\Services\PrescriptionService;
 use App\Services\PrescriptionSheet;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -25,9 +27,15 @@ use Illuminate\View\View;
  */
 class PrescriptionController extends Controller
 {
+    /**
+     * How many earlier prescriptions and reports the patient summary lists.
+     */
+    private const SUMMARY_LIMIT = 5;
+
     public function __construct(
         private readonly DoctorWorkspace $workspace,
         private readonly PrescriptionService $prescriptions,
+        private readonly DoctorAppointmentService $appointments,
     ) {}
 
     public function create(Request $request, Appointment $appointment): View|RedirectResponse
@@ -76,7 +84,7 @@ class PrescriptionController extends Controller
             'appointment' => $appointment,
             'lastPrescription' => $last,
             'copied' => $request->query('copy') === 'last' && $last !== null,
-            ...$this->writerData($profile),
+            ...$this->writerData($profile, $appointment->patient),
         ]);
     }
 
@@ -96,14 +104,14 @@ class PrescriptionController extends Controller
         }
 
         Gate::authorize('update', $prescription);
-        $prescription->load(['appointment.slot', 'patient', 'items', 'revisionOf']);
+        $prescription->load(['appointment.slot', 'patient', 'items', 'revisionOf', 'preparer:id,name']);
 
         return view('doctor.prescriptions.form', [
             'prescription' => $prescription,
             'appointment' => $prescription->appointment,
             'lastPrescription' => null,
             'copied' => false,
-            ...$this->writerData($prescription->doctorProfile),
+            ...$this->writerData($prescription->doctorProfile, $prescription->patient, $prescription),
         ]);
     }
 
@@ -120,8 +128,18 @@ class PrescriptionController extends Controller
         Gate::authorize('view', [$prescription, $this->workspace->currentDoctorProfile()]);
         $prescription->load(['appointment.slot', 'revisionOf', 'pendingRevision', 'author:id,name']);
 
+        $appointment = $prescription->appointment;
+        $canBookFollowUp = $prescription->isFinal()
+            && ! $prescription->isSuperseded()
+            && $prescription->next_visit_on !== null
+            && $appointment->status === 'completed'
+            && $this->workspace->routeAvailable('doctor.appointments.create')
+            && $access->canActFor($request->user(), $profile, DoctorAccess::BOOK_APPOINTMENTS)
+            && ! Appointment::query()->where('follow_up_of_id', $appointment->id)->whereIn('status', Appointment::ACTIVE_STATUSES)->exists();
+
         return view('doctor.prescriptions.show', [
             'prescription' => $prescription,
+            'canBookFollowUp' => $canBookFollowUp,
             'canWrite' => $access->canActFor($request->user(), $profile, DoctorAccess::WRITE_PRESCRIPTIONS),
             'versions' => Prescription::query()
                 ->where('appointment_id', $prescription->appointment_id)
@@ -141,6 +159,7 @@ class PrescriptionController extends Controller
         return view('prescriptions.print', [
             'prescription' => $prescription,
             'backUrl' => $this->workspace->url('doctor.prescriptions.show', $prescription),
+            'autoPrint' => $request->boolean('auto'),
             ...$sheet->for($prescription),
         ]);
     }
@@ -171,20 +190,46 @@ class PrescriptionController extends Controller
 
         $prescription = $this->prescriptions->finalise($request->user(), $prescription);
 
+        if ($request->wantsToFinishVisit()) {
+            $appointment = $prescription->appointment()->first();
+
+            if ($appointment->status === 'confirmed') {
+                $this->appointments->complete($request->user(), $appointment);
+            }
+
+            return to_route('doctor.prescriptions.print', [$prescription, 'auto' => 1])
+                ->with('status', "Visit finished: prescription {$prescription->number} is final and the appointment is completed.");
+        }
+
         return to_route('doctor.prescriptions.show', $prescription)
             ->with('status', "Prescription {$prescription->number} is final. Print it or find it again from the appointment.");
     }
 
     /**
-     * The doctor's own templates and medicine list (shared with their assistants) for the writer.
+     * Everything the writer shows besides the prescription: the doctor's templates and medicine list, and the
+     * patient's summary (their last prescriptions with this doctor and their latest reports).
      *
-     * @return array{templates: Collection<int, PrescriptionTemplate>, medicines: list<array<string, mixed>>}
+     * @return array<string, mixed>
      */
-    private function writerData(DoctorProfile $profile): array
+    private function writerData(DoctorProfile $profile, User $patient, ?Prescription $current = null): array
     {
         return [
             'templates' => $profile->prescriptionTemplates()->orderBy('name')->get(['id', 'name', 'content']),
-            'medicines' => $profile->medicines()->orderBy('name')->get()->map(fn (DoctorMedicine $medicine): array => $medicine->forWriter())->all(),
+            'medicines' => $profile->medicines()->orderBy('name')->orderBy('label')->get()->map(fn (DoctorMedicine $medicine): array => $medicine->forWriter())->all(),
+            'history' => Prescription::query()
+                ->where('doctor_profile_id', $profile->id)
+                ->where('patient_id', $patient->id)
+                ->current()
+                ->when($current, fn ($query) => $query->whereKeyNot($current->revision_of_id ?? 0))
+                ->with('items:id,prescription_id,medicine,dose,position')
+                ->latest('finalised_at')
+                ->limit(self::SUMMARY_LIMIT)
+                ->get(['id', 'number', 'diagnosis', 'finalised_at']),
+            'documents' => MedicalDocument::query()
+                ->where('patient_id', $patient->id)
+                ->latest()
+                ->limit(self::SUMMARY_LIMIT)
+                ->get(),
         ];
     }
 

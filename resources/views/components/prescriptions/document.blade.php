@@ -6,6 +6,7 @@
         ? 'Rx No. '.$prescription->number.($prescription->version > 1 ? ' · Version '.$prescription->version : '')
         : 'Draft, not a valid prescription';
     $notes = [
+        'Hx' => $prescription->chronic_conditions,
         'C/C' => $prescription->complaints,
         'O/E' => collect([implode("\n", $prescription->vitalLines()), $prescription->examination])->filter()->implode("\n"),
         'Dx' => $prescription->diagnosis,
@@ -22,6 +23,9 @@
     </x-slot:patient-line>
 
     <div class="rx-body__notes">
+        @if (filled($prescription->allergies))
+            <p class="rx-allergy"><strong>Allergy:</strong> {{ $prescription->allergies }}</p>
+        @endif
         @foreach ($notes as $heading => $text)
             @if (filled($text))
                 <h3 class="rx-heading">{{ $heading }}</h3>

@@ -70,6 +70,9 @@ class DoctorAccess
     /** Write, finalise and revise prescriptions. Doctors only: a prescription is the doctor's clinical decision. */
     public const WRITE_PRESCRIPTIONS = 'write_prescriptions';
 
+    /** Prepare a visit: enter age, sex, vitals, complaints, allergies and conditions on the draft for the doctor. */
+    public const PREPARE_PRESCRIPTIONS = 'prepare_prescriptions';
+
     /** View and print the doctor's final prescriptions. */
     public const VIEW_PRESCRIPTIONS = 'view_prescriptions';
 
@@ -98,6 +101,7 @@ class DoctorAccess
         self::DELETE_MEDICAL_DOCUMENTS, self::EDIT_DOCTOR_PROFILE, self::MANAGE_DOCTOR_ACCOUNT, self::MANAGE_GOOGLE_CALENDAR,
         self::REGISTER_PATIENTS, self::MANAGE_ANNOUNCEMENTS, self::WRITE_PRESCRIPTIONS, self::VIEW_PRESCRIPTIONS,
         self::VIEW_PAYMENTS, self::RECORD_PAYMENTS, self::REFUND_PAYMENTS, self::MANAGE_MEDICINES,
+        self::PREPARE_PRESCRIPTIONS,
     ];
 
     /**
@@ -114,6 +118,7 @@ class DoctorAccess
         self::DOWNLOAD_MEDICAL_DOCUMENTS, self::EDIT_DOCTOR_PROFILE, self::MANAGE_GOOGLE_CALENDAR,
         self::REGISTER_PATIENTS, self::MANAGE_ANNOUNCEMENTS, self::WRITE_PRESCRIPTIONS, self::VIEW_PRESCRIPTIONS,
         self::VIEW_PAYMENTS, self::RECORD_PAYMENTS, self::REFUND_PAYMENTS, self::MANAGE_MEDICINES,
+        self::PREPARE_PRESCRIPTIONS,
     ];
 
     /**
@@ -128,7 +133,7 @@ class DoctorAccess
         self::RESCHEDULE_APPOINTMENTS, self::CANCEL_APPOINTMENTS, self::MANAGE_SCHEDULE, self::MANAGE_SLOTS,
         self::VIEW_PATIENTS, self::VIEW_MEDICAL_DOCUMENTS, self::PREVIEW_MEDICAL_DOCUMENTS, self::DOWNLOAD_MEDICAL_DOCUMENTS,
         self::UPLOAD_MEDICAL_DOCUMENTS, self::REGISTER_PATIENTS, self::MANAGE_ANNOUNCEMENTS, self::VIEW_PRESCRIPTIONS,
-        self::VIEW_PAYMENTS, self::RECORD_PAYMENTS, self::MANAGE_MEDICINES,
+        self::VIEW_PAYMENTS, self::RECORD_PAYMENTS, self::MANAGE_MEDICINES, self::PREPARE_PRESCRIPTIONS,
     ];
 
     /**

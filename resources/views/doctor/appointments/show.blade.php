@@ -85,7 +85,7 @@
             @endif
         </section>
 
-        @if ($currentPrescription || $draftPrescription || $canWritePrescription)
+        @if ($currentPrescription || $draftPrescription || $canWritePrescription || $canPrepareVisit)
             <section class="appointment-detail__prescription" aria-labelledby="prescription-heading" data-appointment-prescription>
                 <div>
                     <h2 class="h6 mb-1" id="prescription-heading"><span class="rx-symbol-inline" aria-hidden="true">Rx</span> Prescription</h2>
@@ -95,7 +95,9 @@
                     @if ($draftPrescription)
                         <p class="mb-0 small text-secondary">{{ $draftPrescription->revision_of_id ? 'Revision' : 'Draft' }} saved {{ $draftPrescription->updated_at->diffForHumans() }}, not final yet.</p>
                     @endif
-                    @if (! $currentPrescription && ! $draftPrescription)
+                    @if ($preparedDraft)
+                        <p class="mb-0 small text-success" data-visit-prepared><i class="fa-solid fa-clipboard-check me-1" aria-hidden="true"></i>Prepared by {{ $preparedDraft->preparer?->name ?? 'an assistant' }} at {{ $preparedDraft->prepared_at->format('g:i A') }}</p>
+                    @elseif (! $currentPrescription && ! $draftPrescription)
                         <p class="mb-0 small text-secondary">No prescription yet.</p>
                     @endif
                 </div>
@@ -103,6 +105,9 @@
                     @if ($currentPrescription)
                         <a class="btn btn-sm btn-outline-primary" href="{{ $workspace->url('doctor.prescriptions.show', $currentPrescription) }}">View</a>
                         <a class="btn btn-sm btn-primary" href="{{ $workspace->url('doctor.prescriptions.print', $currentPrescription) }}" target="_blank" rel="noopener"><i class="fa-solid fa-print me-1" aria-hidden="true"></i>Print</a>
+                    @endif
+                    @if ($canPrepareVisit)
+                        <a class="btn btn-sm btn-primary" href="{{ route('assistant.workspace.appointments.prepare', ['doctorProfile' => $appointment->slot->doctorProfile, 'appointment' => $appointment]) }}"><i class="fa-solid fa-clipboard-list me-1" aria-hidden="true"></i>{{ $preparedDraft ? 'Update preparation' : 'Prepare visit' }}</a>
                     @endif
                     @if ($draftPrescription)
                         <a class="btn btn-sm btn-primary" href="{{ route('doctor.prescriptions.edit', $draftPrescription) }}"><i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Continue writing</a>
