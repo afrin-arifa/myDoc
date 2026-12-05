@@ -85,6 +85,26 @@
             @endif
         </section>
 
+        @if ($appointment->arrived_at || ($canMarkArrival && $appointment->canMarkArrival()))
+            <section class="appointment-detail__arrival" aria-label="Arrival" data-appointment-arrival>
+                @if ($appointment->arrived_at)
+                    <p class="mb-0 small"><span class="badge text-bg-success me-1"><i class="fa-solid fa-person-walking-arrow-right me-1" aria-hidden="true"></i>Arrived</span>{{ $appointment->arrived_at->format('g:i A') }}@if ($appointment->arrivedBy) · marked by {{ $appointment->arrivedBy->name }}@endif</p>
+                    @if ($canMarkArrival && $appointment->status === 'confirmed')
+                        <form method="POST" action="{{ $workspace->url('doctor.appointments.arrived.undo', $appointment) }}">
+                            @csrf @method('DELETE')
+                            <button class="btn btn-sm btn-link" type="submit">Undo arrival</button>
+                        </form>
+                    @endif
+                @else
+                    <p class="mb-0 small text-secondary">Has the patient come in for today's visit?</p>
+                    <form method="POST" action="{{ $workspace->url('doctor.appointments.arrived', $appointment) }}" data-disable-on-submit>
+                        @csrf
+                        <button class="btn btn-sm btn-success" type="submit"><i class="fa-solid fa-person-walking-arrow-right me-1" aria-hidden="true"></i>Patient arrived</button>
+                    </form>
+                @endif
+            </section>
+        @endif
+
         @if ($currentPrescription || $draftPrescription || $canWritePrescription || $canPrepareVisit)
             <section class="appointment-detail__prescription" aria-labelledby="prescription-heading" data-appointment-prescription>
                 <div>

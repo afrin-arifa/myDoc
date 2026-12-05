@@ -253,7 +253,25 @@ class Appointment extends Model
         return [
             'booked_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'arrived_at' => 'datetime',
             'consultation_fee' => 'decimal:2',
         ];
+    }
+
+    /**
+     * The staff member who marked the patient as arrived.
+     */
+    public function arrivedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'arrived_by');
+    }
+
+    /**
+     * Whether the patient can be marked as arrived now: a confirmed appointment whose slot is today
+     * (DoctorAppointmentService applies the same rule under a lock).
+     */
+    public function canMarkArrival(): bool
+    {
+        return $this->status === 'confirmed' && $this->slot !== null && $this->slot->starts_at->isToday();
     }
 }

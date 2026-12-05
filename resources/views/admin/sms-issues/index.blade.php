@@ -20,6 +20,7 @@
         'expired' => 'Expiry',
         'waitlist_offer' => 'Waiting list offer',
         'prescription_ready' => 'Prescription ready',
+        'follow_up_reminder' => 'Follow-up reminder',
     ];
     $timezone = config('app.timezone', 'UTC');
     $filtered = $status || $channel;

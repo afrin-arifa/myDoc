@@ -509,6 +509,18 @@ document.querySelectorAll(".modal[data-show-on-load]").forEach((dialog) => Modal
 // Print buttons on printable pages.
 document.querySelectorAll("[data-print-page]").forEach((button) => button.addEventListener("click", () => window.print()));
 // "Finish visit" lands on the print page: open the print dialog straight away.
+// Pages such as today's queue reload themselves while open, unless the user is typing or the tab is hidden.
+const autoRefresh = document.querySelector("[data-auto-refresh]");
+if (autoRefresh) {
+    const seconds = Math.max(30, Number(autoRefresh.dataset.autoRefresh) || 60);
+    window.setInterval(() => {
+        const typing = document.activeElement?.matches("input, textarea, select");
+        if (document.visibilityState === "visible" && !typing && !document.querySelector(".modal.show")) {
+            window.location.reload();
+        }
+    }, seconds * 1000);
+}
+
 if (document.body.hasAttribute("data-auto-print")) {
     window.addEventListener("load", () => window.print());
 }
@@ -666,6 +678,78 @@ if (rxWriter) {
         activeItem = itemList.querySelector("[data-rx-item]");
     });
 
+    // Medicine safety: the same checks as MedicineSafety on the server, shown live. Finalising with warnings needs the
+    // "I have checked" box; the server checks again.
+    const safetyPanel = rxWriter.querySelector("[data-rx-safety]");
+    const allergyField = rxWriter.querySelector("#allergies");
+    if (safetyPanel && allergyField) {
+        const groups = JSON.parse(rxWriter.querySelector("[data-rx-allergy-groups]")?.textContent || "[]");
+        const knownMedicines = JSON.parse(rxWriter.querySelector("[data-rx-medicines]")?.textContent || "[]");
+        const genericOf = (name) => knownMedicines.find((medicine) => medicine.name.toLowerCase() === name.toLowerCase())?.generic ?? null;
+        const noAllergy = ["none", "nil", "no", "nkda", "nka", "no known allergy", "no known allergies", "no known drug allergy", "not known", "n/a"];
+        const allergyTerms = (text) => text.split(/[\r\n,;/]+|\.\s+|\s+and\s+/i)
+            .map((term) => term.replace(/\b(allerg(y|ic|ies)|to|drugs?|group)\b/gi, "").replace(/^[\s.:-]+|[\s.:-]+$/g, ""))
+            .filter((term) => term.length >= 3 && !noAllergy.includes(term.toLowerCase()));
+        const needlesFor = (term) => {
+            const needles = new Set([term]);
+            groups.forEach(([keys, members]) => {
+                if (keys.some((key) => term.includes(key))) {
+                    members.forEach((member) => needles.add(member));
+                }
+            });
+            return [...needles];
+        };
+        const ingredients = (generic) => [...new Set((generic ?? "").split(/\s*\+\s*/).map((part) => part.trim().toLowerCase()).filter(Boolean))];
+        const describe = (item) => (item.generic && !item.name.toLowerCase().includes(item.generic.toLowerCase()) ? `${item.name} (${item.generic})` : item.name);
+        const list = safetyPanel.querySelector("[data-rx-safety-list]");
+
+        const checkSafety = () => {
+            const items = [...rxWriter.querySelectorAll("[data-rx-items] [data-rx-field='medicine']")]
+                .map((input) => input.value.trim())
+                .filter(Boolean)
+                .map((name) => ({ name, generic: genericOf(name) }));
+            const warnings = [];
+            allergyTerms(allergyField.value).forEach((term) => {
+                const needles = needlesFor(term.toLowerCase());
+                items.forEach((item) => {
+                    const haystack = `${item.name} ${item.generic ?? ""}`.toLowerCase();
+                    if (needles.some((needle) => haystack.includes(needle))) {
+                        warnings.push(`${describe(item)}: the patient is allergic to ${term}.`);
+                    }
+                });
+            });
+            const counts = new Map();
+            items.forEach((item) => counts.set(item.name.toLowerCase(), [...(counts.get(item.name.toLowerCase()) ?? []), item]));
+            counts.forEach((same) => {
+                if (same.length > 1) {
+                    warnings.push(`${same[0].name} is written ${same.length} times.`);
+                }
+            });
+            const byIngredient = new Map();
+            [...counts.values()].map((same) => same[0]).forEach((item) => {
+                ingredients(item.generic).forEach((ingredient) => byIngredient.set(ingredient, [...(byIngredient.get(ingredient) ?? []), item.name]));
+            });
+            byIngredient.forEach((names, ingredient) => {
+                if (names.length > 1) {
+                    warnings.push(`${names.join(" and ")} both contain ${ingredient.charAt(0).toUpperCase()}${ingredient.slice(1)}.`);
+                }
+            });
+
+            const unique = [...new Set(warnings)];
+            list.replaceChildren(...unique.map((warning) => {
+                const item = document.createElement("li");
+                item.textContent = warning;
+                return item;
+            }));
+            safetyPanel.hidden = unique.length === 0;
+        };
+
+        ["input", "change"].forEach((type) => rxWriter.addEventListener(type, checkSafety));
+        rxWriter.addEventListener("click", () => window.setTimeout(checkSafety, 0));
+        document.querySelector("[data-rx-apply-template]")?.addEventListener("click", () => window.setTimeout(checkSafety, 0));
+        checkSafety();
+    }
+
     // Test tick boxes: ticking adds the test to the investigations field (one per line), unticking removes it, and
     // the boxes follow whatever the doctor types there.
     const testPicks = rxWriter.querySelector("[data-rx-test-picks]");
@@ -697,6 +781,74 @@ if (rxWriter) {
         });
         testField.addEventListener("input", syncTestPicks);
         syncTestPicks();
+
+        // Find a test by typing; a name that is not on the list can be added to it (and ticked) without leaving.
+        const search = testPicks.querySelector("[data-rx-test-search]");
+        const addButton = testPicks.querySelector("[data-rx-test-add]");
+        const addLabel = testPicks.querySelector("[data-rx-test-add-label]");
+        const addError = testPicks.querySelector("[data-rx-test-error]");
+        const allBoxes = () => [...testPicks.querySelectorAll("[data-rx-test-pick]")];
+        const filterTests = () => {
+            const term = search.value.trim().toLowerCase();
+            allBoxes().forEach((box) => {
+                box.closest(".rx-test-pick").hidden = term !== "" && !box.value.toLowerCase().includes(term);
+            });
+            const exact = allBoxes().some((box) => box.value.toLowerCase() === term);
+            addButton.hidden = term === "" || exact;
+            addLabel.textContent = `Add "${search.value.trim()}"`;
+            addError.hidden = true;
+        };
+        const addTest = async () => {
+            const name = search.value.trim();
+            const existing = allBoxes().find((box) => sameTest(box.value, name));
+            if (name === "" || existing) {
+                if (existing && !existing.checked) {
+                    existing.checked = true;
+                    existing.dispatchEvent(new Event("change", { bubbles: true }));
+                }
+                return;
+            }
+            addButton.disabled = true;
+            try {
+                const response = await fetch(testPicks.dataset.rxTestAddUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-TOKEN": rxWriter.querySelector("input[name='_token']")?.value ?? "" },
+                    body: JSON.stringify({ name }),
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    addError.textContent = data.errors?.name?.[0] ?? data.message ?? "The test could not be added. Please try again.";
+                    addError.hidden = false;
+                    return;
+                }
+                const label = document.createElement("label");
+                label.className = "rx-test-pick";
+                const box = document.createElement("input");
+                box.className = "form-check-input";
+                box.type = "checkbox";
+                box.value = data.test;
+                box.dataset.rxTestPick = "";
+                const text = document.createElement("span");
+                text.textContent = data.test;
+                label.append(box, text);
+                testPicks.querySelector("[data-rx-test-group='others'] [data-rx-test-list]").append(label);
+                testPicks.querySelector("[data-rx-test-empty]")?.setAttribute("hidden", "");
+                box.checked = true;
+                box.dispatchEvent(new Event("change", { bubbles: true }));
+                search.value = "";
+                filterTests();
+            } finally {
+                addButton.disabled = false;
+            }
+        };
+        search.addEventListener("input", filterTests);
+        search.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                addTest();
+            }
+        });
+        addButton.addEventListener("click", addTest);
     }
 
     const intent = rxWriter.querySelector("[data-rx-intent]");

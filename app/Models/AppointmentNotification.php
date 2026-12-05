@@ -69,6 +69,12 @@ class AppointmentNotification extends Model
      */
     public const TYPE_PRESCRIPTION_READY = 'prescription_ready';
 
+    /**
+     * The day before the follow-up date on the patient's prescription, when they have not booked it yet. Patient
+     * only; context names the prescription and the date, and delivery re-checks both.
+     */
+    public const TYPE_FOLLOW_UP_REMINDER = 'follow_up_reminder';
+
     public const CHANNEL_EMAIL = 'email';
 
     public const CHANNEL_SMS = 'sms';

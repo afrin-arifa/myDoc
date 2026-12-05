@@ -280,6 +280,58 @@ class DoctorAppointmentService
         });
     }
 
+    /**
+     * The front desk marks the patient as arrived for today's confirmed appointment, so the doctor's queue shows who
+     * is waiting. Marking again keeps the first arrival time.
+     */
+    public function markArrived(User $actor, Appointment $appointment, ?DoctorProfile $doctorProfile = null): Appointment
+    {
+        $doctorProfile = $this->workspace->authorize($actor, $doctorProfile, DoctorAccess::MARK_ARRIVALS);
+
+        return DB::transaction(function () use ($actor, $doctorProfile, $appointment): Appointment {
+            $locked = $this->ownedAppointment($doctorProfile, $appointment->id);
+            $locked->load('slot');
+
+            if (! $locked->canMarkArrival()) {
+                throw ValidationException::withMessages(['arrival' => 'Only today\'s confirmed appointments can be marked as arrived.']);
+            }
+
+            if ($locked->arrived_at !== null) {
+                return $locked;
+            }
+
+            $locked->forceFill(['arrived_at' => now(), 'arrived_by' => $actor->id])->save();
+            $this->events->record($actor, $doctorProfile, DoctorWorkspaceEvent::ACTION_PATIENT_ARRIVED, appointment: $locked);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Undo an arrival marked by mistake, while the appointment is still confirmed.
+     */
+    public function undoArrived(User $actor, Appointment $appointment, ?DoctorProfile $doctorProfile = null): Appointment
+    {
+        $doctorProfile = $this->workspace->authorize($actor, $doctorProfile, DoctorAccess::MARK_ARRIVALS);
+
+        return DB::transaction(function () use ($actor, $doctorProfile, $appointment): Appointment {
+            $locked = $this->ownedAppointment($doctorProfile, $appointment->id);
+
+            if ($locked->status !== 'confirmed') {
+                throw ValidationException::withMessages(['arrival' => 'The arrival can only be undone while the appointment is confirmed.']);
+            }
+
+            if ($locked->arrived_at === null) {
+                return $locked;
+            }
+
+            $locked->forceFill(['arrived_at' => null, 'arrived_by' => null])->save();
+            $this->events->record($actor, $doctorProfile, DoctorWorkspaceEvent::ACTION_ARRIVAL_UNDONE, appointment: $locked);
+
+            return $locked;
+        });
+    }
+
     private function ownedAppointment(DoctorProfile $doctorProfile, int $appointmentId): Appointment
     {
         return Appointment::query()

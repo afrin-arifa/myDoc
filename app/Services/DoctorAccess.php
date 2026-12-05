@@ -88,6 +88,12 @@ class DoctorAccess
     /** Keep the doctor's medicine list used by the prescription writer. */
     public const MANAGE_MEDICINES = 'manage_medicines';
 
+    /** Keep the doctor's test list offered as tick boxes in the prescription writer. */
+    public const MANAGE_TESTS = 'manage_tests';
+
+    /** Mark a patient as arrived for today's confirmed appointment (and undo it), for today's queue. */
+    public const MARK_ARRIVALS = 'mark_arrivals';
+
     /**
      * Every ability this service knows. Checking any other name is a programming error and is always denied.
      *
@@ -101,7 +107,7 @@ class DoctorAccess
         self::DELETE_MEDICAL_DOCUMENTS, self::EDIT_DOCTOR_PROFILE, self::MANAGE_DOCTOR_ACCOUNT, self::MANAGE_GOOGLE_CALENDAR,
         self::REGISTER_PATIENTS, self::MANAGE_ANNOUNCEMENTS, self::WRITE_PRESCRIPTIONS, self::VIEW_PRESCRIPTIONS,
         self::VIEW_PAYMENTS, self::RECORD_PAYMENTS, self::REFUND_PAYMENTS, self::MANAGE_MEDICINES,
-        self::PREPARE_PRESCRIPTIONS,
+        self::PREPARE_PRESCRIPTIONS, self::MANAGE_TESTS, self::MARK_ARRIVALS,
     ];
 
     /**
@@ -118,7 +124,7 @@ class DoctorAccess
         self::DOWNLOAD_MEDICAL_DOCUMENTS, self::EDIT_DOCTOR_PROFILE, self::MANAGE_GOOGLE_CALENDAR,
         self::REGISTER_PATIENTS, self::MANAGE_ANNOUNCEMENTS, self::WRITE_PRESCRIPTIONS, self::VIEW_PRESCRIPTIONS,
         self::VIEW_PAYMENTS, self::RECORD_PAYMENTS, self::REFUND_PAYMENTS, self::MANAGE_MEDICINES,
-        self::PREPARE_PRESCRIPTIONS,
+        self::PREPARE_PRESCRIPTIONS, self::MANAGE_TESTS, self::MARK_ARRIVALS,
     ];
 
     /**
@@ -134,6 +140,7 @@ class DoctorAccess
         self::VIEW_PATIENTS, self::VIEW_MEDICAL_DOCUMENTS, self::PREVIEW_MEDICAL_DOCUMENTS, self::DOWNLOAD_MEDICAL_DOCUMENTS,
         self::UPLOAD_MEDICAL_DOCUMENTS, self::REGISTER_PATIENTS, self::MANAGE_ANNOUNCEMENTS, self::VIEW_PRESCRIPTIONS,
         self::VIEW_PAYMENTS, self::RECORD_PAYMENTS, self::MANAGE_MEDICINES, self::PREPARE_PRESCRIPTIONS,
+        self::MANAGE_TESTS, self::MARK_ARRIVALS,
     ];
 
     /**

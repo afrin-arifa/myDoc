@@ -43,6 +43,7 @@ class SavePrescriptionRequest extends FormRequest
             'next_visit_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now()->addYear()->toDateString()],
             'allergies' => ['nullable', 'string', 'max:1000'],
             'chronic_conditions' => ['nullable', 'string', 'max:1000'],
+            'safety_checked' => ['nullable', 'boolean'],
             'items' => ['nullable', 'array', 'max:'.Prescription::MAX_ITEMS],
             'items.*' => ['array:medicine,dose,timing,duration_value,duration_unit,instructions'],
             'items.*.medicine' => ['nullable', 'string', 'max:150'],

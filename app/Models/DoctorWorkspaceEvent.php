@@ -91,6 +91,12 @@ class DoctorWorkspaceEvent extends Model
     /** The doctor marked a payment refunded. */
     public const ACTION_PAYMENT_REFUNDED = 'payment_refunded';
 
+    /** Staff marked the patient as arrived for today's appointment. */
+    public const ACTION_PATIENT_ARRIVED = 'patient_arrived';
+
+    /** Staff undid a patient's arrival (marked by mistake). */
+    public const ACTION_ARRIVAL_UNDONE = 'arrival_undone';
+
     /**
      * @var list<string>
      */
@@ -112,6 +118,7 @@ class DoctorWorkspaceEvent extends Model
         self::ACTION_PATIENT_REGISTERED, self::ACTION_PATIENT_PASSWORD_RESET, self::ACTION_ANNOUNCEMENT_POSTED,
         self::ACTION_ANNOUNCEMENT_REMOVED, self::ACTION_PRESCRIPTION_FINALISED, self::ACTION_PRESCRIPTION_PREPARED,
         self::ACTION_PAYMENT_RECORDED, self::ACTION_PAYMENT_RECEIVED, self::ACTION_PAYMENT_REFUNDED,
+        self::ACTION_PATIENT_ARRIVED, self::ACTION_ARRIVAL_UNDONE,
     ];
 
     /**
@@ -152,6 +159,8 @@ class DoctorWorkspaceEvent extends Model
             $this->action === self::ACTION_PATIENT_PASSWORD_RESET => 'Issued a new one-time password',
             $this->action === self::ACTION_ANNOUNCEMENT_POSTED => 'Posted an announcement',
             $this->action === self::ACTION_ANNOUNCEMENT_REMOVED => 'Removed an announcement',
+            $this->action === self::ACTION_PATIENT_ARRIVED => 'Marked the patient as arrived',
+            $this->action === self::ACTION_ARRIVAL_UNDONE => 'Undid the patient\'s arrival',
             in_array($this->action, self::APPOINTMENT_ACTIONS, true) => ucfirst($this->action).' appointment',
             default => ucfirst(str_replace('_', ' ', $this->action)),
         };

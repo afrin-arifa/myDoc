@@ -54,6 +54,8 @@
             <x-ui.alert type="danger" role="alert">
                 @if ($errors->has('prescription') || $errors->has('items'))
                     {{ $errors->first('prescription') ?: $errors->first('items') }}
+                @elseif ($errors->has('safety'))
+                    Not finalised yet: check the safety warnings above the buttons, then tick to confirm.
                 @else
                     Check the highlighted fields and try again.
                 @endif
@@ -168,6 +170,22 @@
                                 <button class="btn btn-sm btn-link" type="button" data-rx-next-visit-clear>No follow-up</button>
                             </div>
                         </div>
+
+                        @php($safetyWarnings = $errors->get('safety'))
+                        <div class="rx-safety" data-rx-safety role="alert" @if ($safetyWarnings === []) hidden @endif>
+                            <p class="rx-safety__title"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Check before finalising</p>
+                            <ul class="rx-safety__list" data-rx-safety-list>
+                                @foreach ($safetyWarnings as $warning)
+                                    <li>{{ $warning }}</li>
+                                @endforeach
+                            </ul>
+                            <div class="form-check mb-0">
+                                <input class="form-check-input" id="safety_checked" name="safety_checked" type="checkbox" value="1" @checked(old('safety_checked'))>
+                                <label class="form-check-label" for="safety_checked">I have checked these warnings. Finalise anyway.</label>
+                            </div>
+                            <p class="rx-safety__note">A reminder from the patient's allergies and your medicine list, not a full drug check.</p>
+                        </div>
+                        <script type="application/json" data-rx-allergy-groups>@json($allergyGroups)</script>
 
                         <div class="rx-writer-actions">
                             <button class="btn btn-outline-primary" type="submit" data-rx-intent-value="save"><i class="fa-regular fa-floppy-disk me-1" aria-hidden="true"></i>Save draft</button>

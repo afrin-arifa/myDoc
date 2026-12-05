@@ -56,6 +56,7 @@ class NavigationTest extends TestCase
 
         $this->assertSame([
             'Dashboard' => route('doctor.dashboard'),
+            "Today's queue" => route('doctor.queue'),
             'Appointments' => route('doctor.appointments.index'),
             'Schedule' => route('doctor.schedule'),
             'Patients' => route('doctor.patients.index'),
@@ -65,6 +66,7 @@ class NavigationTest extends TestCase
             'Assistants' => route('doctor.assistants.index'),
             'Prescription pad' => route('doctor.prescription-pad.edit'),
             'My medicines' => route('doctor.medicines.index'),
+            'My tests' => route('doctor.tests.index'),
             'Profile' => route('doctor.profile'),
             'Settings' => route('doctor.settings'),
         ], $this->navLinks($response));

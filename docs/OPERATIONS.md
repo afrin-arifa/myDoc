@@ -78,6 +78,8 @@ Never commit `.env` or real credentials. Full list with comments: [`.env.example
 | `WAITLIST_MAX_ACTIVE_ENTRIES` | `3` | Per patient |
 | `WAITLIST_MAX_RANGE_DAYS` | `14` | |
 | `WAITLIST_PAUSE_AFTER_EXPIRED_OFFERS` | `2` | |
+| `FOLLOW_UP_REMINDER_DAYS_BEFORE` | `1` | Days before the follow-up date |
+| `FOLLOW_UP_REMINDER_FROM` / `FOLLOW_UP_REMINDER_UNTIL` | `09:00` / `20:00` | Hours the reminder command runs |
 
 After changing `.env` on a server: `php artisan config:clear` (or `config:cache`).
 
@@ -174,6 +176,7 @@ Defined in [routes/console.php](../routes/console.php).
 | `mydoc:requeue-pending-notifications` | 15 min | 30 min | Re-queue ledger rows `pending` > 30 min with no job |
 | `mydoc:reconcile-google-calendar` | hourly | 55 min | Re-sync failed/missing events, remove stale ones |
 | `mydoc:process-waitlist` | 1 min | 10 min | Expire offers, end past entries, offer open times |
+| `mydoc:queue-follow-up-reminders` | hourly, 09:00â€“20:00 | 55 min | Remind patients of an unbooked follow-up the day before |
 
 All are `onOneServer()->withoutOverlapping(n)`. Cron entry:
 
@@ -265,5 +268,6 @@ then marked refunded in myDoc. Payments marked *Needs review* appear on *Admin â
 | `mydoc:requeue-pending-notifications` | Scheduled |
 | `mydoc:reconcile-google-calendar` | Scheduled |
 | `mydoc:process-waitlist` | Scheduled |
+| `mydoc:queue-follow-up-reminders` | Scheduled |
 | `mydoc:timezone-report` | Read-only report of time zone settings and how stored datetimes are read |
 | `php artisan dev` | Start all local dev processes (`composer run dev`) |

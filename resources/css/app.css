@@ -6240,6 +6240,17 @@ dd > a:not([class]),
     padding: 0.65rem 0.75rem;
 }
 
+.rx-test-picks__tools {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.rx-test-pick[hidden] {
+    display: none;
+}
+
 .rx-test-picks__hint {
     color: var(--bs-secondary-color);
     font-size: 0.8rem;
@@ -6288,6 +6299,19 @@ dd > a:not([class]),
     gap: 0.5rem;
     margin-top: 1.25rem;
     padding-top: 1rem;
+}
+
+.appointment-detail__arrival {
+    align-items: center;
+    background: var(--mydoc-surface);
+    border: 1px solid var(--mydoc-line);
+    border-radius: var(--mydoc-radius-sm);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    justify-content: space-between;
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
 }
 
 .appointment-detail__prescription {
@@ -6649,4 +6673,187 @@ dd > a:not([class]),
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
+}
+
+/* My tests: the doctor's test list as removable chips. */
+.test-add__input {
+    flex: 1 1 18rem;
+    max-width: 32rem;
+}
+
+.test-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.test-list__item {
+    align-items: center;
+    background: var(--mydoc-surface);
+    border: 1px solid var(--mydoc-line);
+    border-radius: 999px;
+    display: inline-flex;
+    font-size: 0.875rem;
+    gap: 0.25rem;
+    padding: 0.25rem 0.35rem 0.25rem 0.75rem;
+
+    form {
+        display: inline-flex;
+    }
+}
+
+.test-list__remove {
+    align-items: center;
+    background: none;
+    border: 0;
+    border-radius: 999px;
+    color: var(--mydoc-muted);
+    display: inline-flex;
+    height: 1.5rem;
+    justify-content: center;
+    padding: 0;
+    width: 1.5rem;
+
+    &:hover,
+    &:focus-visible {
+        background: #fdf1f0;
+        color: #b42318;
+    }
+}
+
+/* Today's queue */
+.queue-counts {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    margin-bottom: 1.25rem;
+
+    div {
+        background: var(--mydoc-surface);
+        border: 1px solid var(--mydoc-line);
+        border-radius: var(--mydoc-radius-sm);
+        padding: 0.75rem 1rem;
+    }
+
+    dt {
+        color: var(--mydoc-muted);
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+
+    dd {
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin: 0;
+    }
+}
+
+.queue-list {
+    display: grid;
+    gap: 0.6rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.queue-row {
+    align-items: center;
+    background: #fff;
+    border: 1px solid var(--mydoc-line);
+    border-radius: var(--mydoc-radius-sm);
+    display: grid;
+    gap: 0.5rem 1rem;
+    grid-template-columns: 4.5rem 1fr auto;
+    padding: 0.85rem 1rem;
+}
+
+.queue-row--next {
+    border-color: var(--mydoc-primary);
+    box-shadow: 0 0 0 2px var(--mydoc-tint);
+}
+
+.queue-row--done {
+    opacity: 0.7;
+}
+
+.queue-row__time {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+
+    strong {
+        font-size: 1.15rem;
+    }
+
+    span {
+        color: var(--mydoc-muted);
+        font-size: 0.75rem;
+    }
+}
+
+.queue-row__name {
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.queue-row__meta {
+    color: var(--mydoc-muted);
+    font-size: 0.8rem;
+    margin: 0.2rem 0 0;
+}
+
+.queue-row__alert {
+    color: #b42318;
+    font-size: 0.8rem;
+    margin: 0.2rem 0 0;
+}
+
+.queue-row__actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    justify-content: flex-end;
+}
+
+@media (max-width: 767.98px) {
+    .queue-row {
+        grid-template-columns: 3.5rem 1fr;
+    }
+
+    .queue-row__actions {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+    }
+}
+
+/* Medicine safety warnings in the prescription writer */
+.rx-safety {
+    background: #fff8eb;
+    border: 1px solid #f5c26b;
+    border-radius: var(--mydoc-radius-sm);
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+}
+
+.rx-safety__title {
+    color: #93370d;
+    font-weight: 700;
+    margin-bottom: 0.35rem;
+}
+
+.rx-safety__list {
+    color: #93370d;
+    font-size: 0.875rem;
+    margin-bottom: 0.5rem;
+    padding-left: 1.1rem;
+}
+
+.rx-safety__note {
+    color: var(--mydoc-muted);
+    font-size: 0.75rem;
+    margin: 0.35rem 0 0;
 }

@@ -21,3 +21,6 @@ Schedule::command('mydoc:queue-appointment-reminders')->everyFiveMinutes()->with
 Schedule::command('mydoc:requeue-pending-notifications')->everyFifteenMinutes()->withoutOverlapping(30)->onOneServer();
 Schedule::command('mydoc:reconcile-google-calendar')->hourly()->withoutOverlapping(55)->onOneServer();
 Schedule::command('mydoc:process-waitlist')->everyMinute()->withoutOverlapping(10)->onOneServer();
+Schedule::command('mydoc:queue-follow-up-reminders')->hourly()
+    ->between(config('booking.follow_up_reminders.from', '09:00'), config('booking.follow_up_reminders.until', '20:00'))
+    ->withoutOverlapping(55)->onOneServer();

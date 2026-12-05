@@ -118,6 +118,7 @@ class DoctorMedicine extends Model
         return [
             'name' => $this->label,
             'details' => $this->detailsLabel(),
+            'generic' => $this->generic_name,
             'dose' => $this->default_dose,
             'timing' => $this->default_timing,
             'duration_value' => $this->default_duration_value,

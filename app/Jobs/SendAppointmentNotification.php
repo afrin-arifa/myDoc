@@ -18,6 +18,7 @@ use App\Notifications\AppointmentMailNotification;
 use App\Notifications\AppointmentRejectedNotification;
 use App\Notifications\AppointmentRequestReceivedNotification;
 use App\Notifications\AppointmentRescheduledNotification;
+use App\Notifications\FollowUpReminderNotification;
 use App\Notifications\PrescriptionReadyNotification;
 use App\Notifications\WaitlistOfferNotification;
 use App\Services\AppointmentNotificationService;
@@ -444,8 +445,21 @@ class SendAppointmentNotification implements ShouldQueue
                 ->where('appointment_id', $appointment->id)
                 ->current()
                 ->exists(),
+            AppointmentNotification::TYPE_FOLLOW_UP_REMINDER => $this->followUpStillNeeded($notification, $appointment),
             default => true,
         };
+    }
+
+    private function followUpStillNeeded(AppointmentNotification $notification, Appointment $appointment): bool
+    {
+        $prescription = Prescription::query()
+            ->whereKey((int) ($notification->context['prescription_id'] ?? 0))
+            ->where('appointment_id', $appointment->id)
+            ->with('patient')
+            ->first();
+
+        return $prescription !== null
+            && AppointmentNotificationService::followUpStillNeeded($prescription, (string) ($notification->context['follow_up_on'] ?? ''));
     }
 
     /**
@@ -480,6 +494,10 @@ class SendAppointmentNotification implements ShouldQueue
             AppointmentNotification::TYPE_PRESCRIPTION_READY => new PrescriptionReadyNotification(
                 $appointment,
                 (int) ($notification->context['prescription_id'] ?? 0),
+            ),
+            AppointmentNotification::TYPE_FOLLOW_UP_REMINDER => new FollowUpReminderNotification(
+                $appointment,
+                (string) ($notification->context['follow_up_on'] ?? ''),
             ),
             AppointmentNotification::TYPE_RESCHEDULED => new AppointmentRescheduledNotification(
                 $appointment,

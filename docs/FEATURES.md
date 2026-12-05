@@ -334,11 +334,11 @@ patients and admins get 403).
   advice, next visit) of the patient's latest prescription with this doctor; this visit's complaints, findings and
   vitals stay empty.
 - **Test tick boxes** (under *Investigations*): ticking a test adds it to the investigations field on its own line,
-  unticking removes it, and the boxes follow what the doctor types (or a template fills). Two groups: *You often order*
-  (the doctor's 10 most frequent tests from their last 200 final prescriptions) and *Common in {specialty}* (from
-  `App\Services\CommonInvestigations`, matched by keyword in the doctor's specialty names, e.g. "cardio", "gyn",
-  "ortho"; the general list when nothing matches). No test is shown twice. The field stays free text and prints one
-  test per line. The lists are a picking aid, not clinical guidance.
+  unticking removes it, and the boxes follow what the doctor types (or a template fills). The boxes come from the
+  doctor's own test list (see *My tests* in §24): *You often order* (up to 10 tests on the list ordered most in the
+  doctor's last 200 final prescriptions) then the rest of the list. A search box filters them; a name not on the list
+  shows *Add "…"*, which saves it to the list and ticks it. A test removed from the list is never suggested again.
+  The field stays free text and prints one test per line.
 - **Medicine dropdown**: the medicine field is a searchable dropdown of the doctor's medicine list showing the printed
   name with generic name and company (type a brand, generic or company to filter; arrow keys and Enter to pick). Picking a medicine fills its usual dose, timing and duration into empty fields. A name
   that is not on the list shows *+ Add "…" to the medicine list*, which saves it (doctor only, from the writer) and
@@ -416,4 +416,39 @@ Three changes that cut the doctor's work per patient.
   download links). Allergies and conditions are saved on the patient's record (`users.allergies`,
   `users.chronic_conditions`) so every later prescription starts with them, and copied onto the prescription, which
   prints them: a boxed **Allergy** line and **Hx** in the notes column.
+
+## 24. Clinic day tools
+
+- **My tests** (`/doctor/tests`, and *Tests* in the assistant workspace; `DoctorAccess::MANAGE_TESTS`, doctor and
+  assistant): the doctor's test list (`doctor_tests`) used by the writer's tick boxes. Add a test, remove one (×),
+  *Remove all common tests*, *Add the missing common tests*. Common tests come from `App\Services\CommonInvestigations`,
+  matched by keyword in the doctor's specialty names ("cardio", "gyn", "ortho", "ent" as a whole word…; the general
+  list when nothing matches) and are marked `is_common`. New doctors start with the list for their specialties at
+  creation (usually the general list, since specialties are chosen later); existing doctors started with their
+  specialty list plus every test they had already ordered. Names are unique per doctor ignoring case; at most 500.
+- **Today's queue** (`/doctor/queue`, and *Today's queue* in the assistant workspace; `VIEW_APPOINTMENTS`): today's
+  confirmed and completed appointments in time order with counts (visits, waiting, not arrived, done). Each row shows
+  the stage: *Expected*, *Not arrived* (slot ended), *Waiting* (arrived), *Ready for doctor* (assistant prepared the
+  visit), *With doctor* (the doctor has saved the draft), *Done* (final prescription or completed). The first patient
+  waiting is marked *Next*. Rows also show paid / not paid (with `VIEW_PAYMENTS`) and the patient's allergy and
+  conditions. Actions: *Arrived* / *Undo arrival*, *Prepare* (assistant), *Write* / *Continue* (doctor), the
+  prescription number once final. The page reloads itself every minute unless the user is typing.
+- **Patient arrived** (`DoctorAppointmentService::markArrived()` / `undoArrived()`; `DoctorAccess::MARK_ARRIVALS`,
+  doctor and assistant): only for today's confirmed appointments. Sets `appointments.arrived_at` / `arrived_by` (marking
+  again keeps the first time) and records `patient_arrived` / `arrival_undone` audit events. Also on the appointment
+  page (*Patient arrived*, *Arrived 10:05 · marked by Asha*, *Undo arrival*).
+- **Medicine safety alerts** (`App\Services\MedicineSafety`): warns when a medicine matches the patient's allergy by
+  name, generic name (from the doctor's medicine list) or drug group (`ALLERGY_GROUPS`: penicillin catches amoxicillin,
+  sulfa catches co-trimoxazole, NSAID/aspirin catches ibuprofen and diclofenac, and so on), when the same medicine is
+  written twice, or when two medicines share an ingredient (Napa and Napa Extra both contain Paracetamol). "None",
+  "nil" and "no known allergy" are ignored. The writer shows the warnings live above the buttons. Finalising (and
+  *Finish visit*) stops with the warnings until the doctor ticks *I have checked these warnings*; saving a draft is
+  never blocked. The `prescription_finalised` audit event records `safety_warnings` (how many were confirmed). It is
+  a reminder, not a drug-interaction database.
+- **Follow-up reminders** (`mydoc:queue-follow-up-reminders`, hourly 09:00–20:00): the day before the follow-up date
+  (`prescriptions.next_visit_on`, `FOLLOW_UP_REMINDER_DAYS_BEFORE`), a `follow_up_reminder` email and SMS (if opted
+  in) tells the patient "Dr X asked to see you again on Sat 12 Dec. Book your visit on myDoc." with a link to the
+  doctor's booking page. Only for the current final prescription, an active patient, and no other booked, confirmed
+  or completed visit with that doctor since the prescription day; delivery checks all of this again. Keyed by
+  prescription and date, so it is sent once. Never includes the diagnosis, medicines or advice.
 

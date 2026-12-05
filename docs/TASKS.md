@@ -55,7 +55,9 @@ Legend: ✅ done · 🟡 partly done · ⬜ not started
 | B11 | Run an end-to-end SSLCommerz sandbox payment, then switch to live credentials | ⬜ | Register `${APP_URL}/payments/sslcommerz/ipn` as the IPN URL in the merchant panel |
 | B12 | Refunds through the SSLCommerz refund API (today refunds are done in the merchant panel and recorded in myDoc) | ⬜ | |
 | B14 | Quick typing in the medicine field (`napa 1+1+1 5d af`), template suggested by diagnosis | ⬜ | Next ideas from the doctor-automation list |
-| B15 | Automatic weekly slot generation, optional auto-confirm, daily brief for doctors, follow-up reminder SMS | ⬜ | |
+| B15 | Automatic weekly slot generation, optional auto-confirm, daily brief for doctors | ⬜ | Follow-up reminders, today's queue, arrivals, medicine safety alerts and My tests are done (FEATURES §24) |
+| B16 | Advice and complaint tick boxes learned from what the doctor writes | ⬜ | Same pattern as My tests |
+| B17 | Send the prescription link to the patient's phone after the visit | ⬜ | |
 | B13 | Verify the 100 common medicines against a drug database (e.g. MedEx), or import a full one | ⬜ | Today's list is from general knowledge |
 
 ## 4. How to pick up a task

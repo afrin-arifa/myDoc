@@ -1,6 +1,6 @@
 # Route Map
 
-All routes are in [routes/web.php](../routes/web.php). Generated from `php artisan route:list --except-vendor` (218 routes, including the `/up` health check). Regenerate this file when routes change.
+All routes are in [routes/web.php](../routes/web.php). Generated from `php artisan route:list --except-vendor` (234 routes, including the `/up` health check). Regenerate this file when routes change.
 
 - Every route also runs the `web` group: security headers, numbered-URL redirect, the one-time-password gate and session/password binding (except the payment gateway callbacks, which run without session and CSRF).
 - Parameters such as `{appointment}` take the 7-letter URL code (old numeric ids still work); `{doctor}` on `/doctors/...` takes the doctor's slug.
@@ -152,6 +152,14 @@ All routes are in [routes/web.php](../routes/web.php). Generated from `php artis
 | DELETE | `/doctor/medicines/{medicine}` | doctor.medicines.destroy | `Doctor\DoctorMedicineController@destroy` | auth, role:doctor |
 | POST | `/doctor/medicines/common/remove` | doctor.medicines.common.remove | `Doctor\DoctorMedicineController@removeCommon` | auth, role:doctor, throttle:10,1 |
 | POST | `/doctor/medicines/common/restore` | doctor.medicines.common.restore | `Doctor\DoctorMedicineController@restoreCommon` | auth, role:doctor, throttle:10,1 |
+| GET | `/doctor/tests` | doctor.tests.index | `Doctor\DoctorTestController@index` | auth, role:doctor |
+| POST | `/doctor/tests` | doctor.tests.store | `Doctor\DoctorTestController@store` | auth, role:doctor, throttle:60,1 |
+| DELETE | `/doctor/tests/{test}` | doctor.tests.destroy | `Doctor\DoctorTestController@destroy` | auth, role:doctor |
+| POST | `/doctor/tests/common/remove` | doctor.tests.common.remove | `Doctor\DoctorTestController@removeCommon` | auth, role:doctor, throttle:10,1 |
+| POST | `/doctor/tests/common/restore` | doctor.tests.common.restore | `Doctor\DoctorTestController@restoreCommon` | auth, role:doctor, throttle:10,1 |
+| GET | `/doctor/queue` | doctor.queue | `Doctor\DoctorQueueController@index` | auth, role:doctor |
+| POST | `/doctor/appointments/{appointment}/arrived` | doctor.appointments.arrived | `Doctor\DoctorAppointmentController@markArrived` | auth, role:doctor, throttle:60,1 |
+| DELETE | `/doctor/appointments/{appointment}/arrived` | doctor.appointments.arrived.undo | `Doctor\DoctorAppointmentController@undoArrived` | auth, role:doctor, throttle:60,1 |
 
 ## Doctor Assistant (`role:assistant`; workspace routes add `works-for-doctor`)
 
@@ -210,6 +218,14 @@ All routes are in [routes/web.php](../routes/web.php). Generated from `php artis
 | DELETE | `/assistant/doctors/{doctorProfile}/medicines/{medicine}` | assistant.workspace.medicines.destroy | `Doctor\DoctorMedicineController@destroy` | auth, role:assistant, works-for-doctor |
 | POST | `/assistant/doctors/{doctorProfile}/medicines/common/remove` | assistant.workspace.medicines.common.remove | `Doctor\DoctorMedicineController@removeCommon` | auth, role:assistant, works-for-doctor, throttle:10,1 |
 | POST | `/assistant/doctors/{doctorProfile}/medicines/common/restore` | assistant.workspace.medicines.common.restore | `Doctor\DoctorMedicineController@restoreCommon` | auth, role:assistant, works-for-doctor, throttle:10,1 |
+| GET | `/assistant/doctors/{doctorProfile}/tests` | assistant.workspace.tests.index | `Doctor\DoctorTestController@index` | auth, role:assistant, works-for-doctor |
+| POST | `/assistant/doctors/{doctorProfile}/tests` | assistant.workspace.tests.store | `Doctor\DoctorTestController@store` | auth, role:assistant, works-for-doctor, throttle:60,1 |
+| DELETE | `/assistant/doctors/{doctorProfile}/tests/{test}` | assistant.workspace.tests.destroy | `Doctor\DoctorTestController@destroy` | auth, role:assistant, works-for-doctor |
+| POST | `/assistant/doctors/{doctorProfile}/tests/common/remove` | assistant.workspace.tests.common.remove | `Doctor\DoctorTestController@removeCommon` | auth, role:assistant, works-for-doctor, throttle:10,1 |
+| POST | `/assistant/doctors/{doctorProfile}/tests/common/restore` | assistant.workspace.tests.common.restore | `Doctor\DoctorTestController@restoreCommon` | auth, role:assistant, works-for-doctor, throttle:10,1 |
+| GET | `/assistant/doctors/{doctorProfile}/queue` | assistant.workspace.queue | `Doctor\DoctorQueueController@index` | auth, role:assistant, works-for-doctor |
+| POST | `/assistant/doctors/{doctorProfile}/appointments/{appointment}/arrived` | assistant.workspace.appointments.arrived | `Doctor\DoctorAppointmentController@markArrived` | auth, role:assistant, works-for-doctor, throttle:60,1 |
+| DELETE | `/assistant/doctors/{doctorProfile}/appointments/{appointment}/arrived` | assistant.workspace.appointments.arrived.undo | `Doctor\DoctorAppointmentController@undoArrived` | auth, role:assistant, works-for-doctor, throttle:60,1 |
 | GET | `/assistant/doctors/{doctorProfile}/appointments/{appointment}/prepare` | assistant.workspace.appointments.prepare | `Doctor\PrescriptionIntakeController@edit` | auth, role:assistant, works-for-doctor |
 | PUT | `/assistant/doctors/{doctorProfile}/appointments/{appointment}/prepare` | assistant.workspace.appointments.prepare.update | `Doctor\PrescriptionIntakeController@update` | auth, role:assistant, works-for-doctor, throttle:60,1 |
 

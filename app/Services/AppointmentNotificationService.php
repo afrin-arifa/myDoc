@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Jobs\SendAppointmentNotification;
 use App\Models\Appointment;
 use App\Models\AppointmentNotification;
+use App\Models\Prescription;
 use App\Models\User;
 use App\Models\WaitlistOffer;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,7 @@ class AppointmentNotificationService
         AppointmentNotification::TYPE_STAFF_CANCELLED => [AppointmentNotification::AUDIENCE_PATIENT, AppointmentNotification::AUDIENCE_DOCTOR],
         AppointmentNotification::TYPE_EXPIRED => [AppointmentNotification::AUDIENCE_PATIENT],
         AppointmentNotification::TYPE_PRESCRIPTION_READY => [AppointmentNotification::AUDIENCE_PATIENT],
+        AppointmentNotification::TYPE_FOLLOW_UP_REMINDER => [AppointmentNotification::AUDIENCE_PATIENT],
     ];
 
     /**
@@ -48,6 +50,7 @@ class AppointmentNotificationService
         AppointmentNotification::TYPE_STAFF_CANCELLED => [AppointmentNotification::AUDIENCE_PATIENT, AppointmentNotification::AUDIENCE_DOCTOR],
         AppointmentNotification::TYPE_EXPIRED => [AppointmentNotification::AUDIENCE_PATIENT],
         AppointmentNotification::TYPE_PRESCRIPTION_READY => [AppointmentNotification::AUDIENCE_PATIENT],
+        AppointmentNotification::TYPE_FOLLOW_UP_REMINDER => [AppointmentNotification::AUDIENCE_PATIENT],
     ];
 
     /**
@@ -189,6 +192,47 @@ class AppointmentNotificationService
             "reminder:{$hoursBefore}h:slot:{$slot->id}:{$startsAt}",
             ['reminder_hours' => $hoursBefore, 'slot_id' => $slot->id, 'starts_at' => $startsAt],
         );
+    }
+
+    /**
+     * Remind the patient to book the follow-up their doctor asked for (email, and SMS if they opted in). Keyed by
+     * prescription and date, so re-running never duplicates it and a changed follow-up date gets its own reminder.
+     */
+    public function recordFollowUpReminder(Prescription $prescription): void
+    {
+        $date = $prescription->next_visit_on->toDateString();
+
+        $this->record(
+            $prescription->appointment,
+            AppointmentNotification::TYPE_FOLLOW_UP_REMINDER,
+            AppointmentNotification::TYPE_FOLLOW_UP_REMINDER.':'.$prescription->id.':'.$date,
+            ['prescription_id' => $prescription->id, 'follow_up_on' => $date],
+        );
+    }
+
+    /**
+     * Whether a follow-up reminder for this prescription is still worth sending: it is the current final version,
+     * still asks for a visit on that date, the patient's account is active, and they have not already booked (or
+     * had) another visit with the doctor since the prescription was written.
+     */
+    public static function followUpStillNeeded(Prescription $prescription, string $followUpOn): bool
+    {
+        if (! $prescription->isFinal() || $prescription->superseded_at !== null || $prescription->next_visit_on?->toDateString() !== $followUpOn) {
+            return false;
+        }
+
+        if ($prescription->patient === null || $prescription->patient->deactivated_at !== null) {
+            return false;
+        }
+
+        return ! Appointment::query()
+            ->where('patient_id', $prescription->patient_id)
+            ->whereKeyNot($prescription->appointment_id)
+            ->whereHas('slot', fn ($slots) => $slots
+                ->where('doctor_profile_id', $prescription->doctor_profile_id)
+                ->where('starts_at', '>=', $prescription->finalised_at->copy()->startOfDay()))
+            ->whereIn('status', [...Appointment::ACTIVE_STATUSES, 'completed'])
+            ->exists();
     }
 
     /**

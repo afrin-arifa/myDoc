@@ -48,4 +48,14 @@ return [
         'pause_after_expired_offers' => (int) env('WAITLIST_PAUSE_AFTER_EXPIRED_OFFERS', 2),
     ],
 
+    /*
+    | Follow-up reminders: the patient is reminded this many days before the follow-up date on their prescription,
+    | if they have not booked it. Sent between these hours (Asia/Dhaka) so nobody gets a message at night.
+    */
+    'follow_up_reminders' => [
+        'days_before' => (int) env('FOLLOW_UP_REMINDER_DAYS_BEFORE', 1),
+        'from' => env('FOLLOW_UP_REMINDER_FROM', '09:00'),
+        'until' => env('FOLLOW_UP_REMINDER_UNTIL', '20:00'),
+    ],
+
 ];

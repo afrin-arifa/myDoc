@@ -2,7 +2,7 @@
 
 ## Setup
 
-- **PHPUnit 12**, feature tests only in practice (`tests/Feature`, ~87 classes, 814 tests). `tests/Unit` holds only
+- **PHPUnit 12**, feature tests only in practice (`tests/Feature`, ~90 classes, 830 tests). `tests/Unit` holds only
   the example test.
 - Tests run on **in-memory SQLite** (`phpunit.xml`: `DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). They never
   touch the MySQL database. PHP 8.5 must have `pdo_sqlite`.

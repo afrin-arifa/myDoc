@@ -19,6 +19,7 @@
             ['label' => 'Profile', 'icon' => 'fa-regular fa-user', 'url' => route('patient.profile'), 'active' => ['patient.profile']],
         ])),
         'doctor' => [
+            ['label' => "Today's queue", 'icon' => 'fa-solid fa-people-line', 'url' => route('doctor.queue'), 'active' => ['doctor.queue']],
             ['label' => 'Appointments', 'icon' => 'fa-regular fa-calendar-check', 'url' => route('doctor.appointments.index'), 'active' => ['doctor.appointments.*'], 'counter' => 'pending'],
             ['label' => 'Schedule', 'icon' => 'fa-regular fa-clock', 'url' => route('doctor.schedule'), 'active' => ['doctor.schedule']],
             ['label' => 'Patients', 'icon' => 'fa-solid fa-user-group', 'url' => route('doctor.patients.index'), 'active' => ['doctor.patients.*']],
@@ -29,6 +30,7 @@
             ['label' => 'Profile', 'icon' => 'fa-regular fa-id-card', 'url' => route('doctor.profile'), 'active' => ['doctor.profile']],
             ['label' => 'Prescription pad', 'icon' => 'fa-solid fa-file-prescription', 'url' => route('doctor.prescription-pad.edit'), 'active' => ['doctor.prescription-pad.*']],
             ['label' => 'My medicines', 'icon' => 'fa-solid fa-pills', 'url' => route('doctor.medicines.index'), 'active' => ['doctor.medicines.*']],
+            ['label' => 'My tests', 'icon' => 'fa-solid fa-flask-vial', 'url' => route('doctor.tests.index'), 'active' => ['doctor.tests.*']],
             ['label' => 'Settings', 'icon' => 'fa-solid fa-gear', 'url' => route('doctor.settings'), 'active' => ['doctor.settings']],
         ],
         App\Models\User::ROLE_ASSISTANT => [
@@ -71,16 +73,18 @@
     $assignedDoctors = collect();
     if ($workspaceDoctor) {
         $workspaceLinks = [
+            ['label' => "Today's queue", 'icon' => 'fa-solid fa-people-line', 'url' => $workspace->url('doctor.queue'), 'active' => ['assistant.workspace.queue']],
             ['label' => 'Appointments', 'icon' => 'fa-regular fa-calendar-check', 'url' => $workspace->url('doctor.appointments.index'), 'active' => ['assistant.workspace.appointments.*'], 'counter' => 'pending'],
             ['label' => 'Schedule and slots', 'icon' => 'fa-regular fa-clock', 'url' => $workspace->url('doctor.schedule'), 'active' => ['assistant.workspace.schedule']],
             ['label' => 'Patients', 'icon' => 'fa-solid fa-user-group', 'url' => $workspace->url('doctor.patients.index'), 'active' => ['assistant.workspace.patients.*']],
             ['label' => 'Payments', 'icon' => 'fa-regular fa-money-bill-1', 'url' => $workspace->url('doctor.payments.index'), 'active' => ['assistant.workspace.payments.*']],
             ['label' => 'Medicines', 'icon' => 'fa-solid fa-pills', 'url' => $workspace->url('doctor.medicines.index'), 'active' => ['assistant.workspace.medicines.*']],
+            ['label' => 'Tests', 'icon' => 'fa-solid fa-flask-vial', 'url' => $workspace->url('doctor.tests.index'), 'active' => ['assistant.workspace.tests.*']],
             ['label' => 'Medical records', 'icon' => 'fa-regular fa-folder-open', 'url' => $workspace->url('doctor.medical-records.index'), 'active' => ['assistant.workspace.medical-records.*']],
             ['label' => 'Announcements', 'icon' => 'fa-solid fa-bullhorn', 'url' => $workspace->url('doctor.announcements.index'), 'active' => ['assistant.workspace.announcements.*'], 'counter' => 'notices'],
         ];
         $currentSection = str_replace('assistant.workspace.', '', (string) request()->route()?->getName());
-        $switchSection = in_array($currentSection, ['appointments.index', 'schedule', 'patients.index', 'medical-records.index'], true) ? $currentSection : 'appointments.index';
+        $switchSection = in_array($currentSection, ['queue', 'appointments.index', 'schedule', 'patients.index', 'medical-records.index'], true) ? $currentSection : 'appointments.index';
         $assignedDoctors = App\Models\DoctorProfile::query()
             ->whereKey(app(App\Services\DoctorAccess::class)->actingProfileIds($user))
             ->with('user:id,name')

@@ -45,7 +45,7 @@ class DoctorWorkspaceEventService
         'follow_up_of_id', 'walk_in',
         'waitlist_entry_id', 'waitlist_offer_id', 'expires_at', 'waitlist_enabled', 'withdrawn_offer_count',
         'medical_document_id', 'document_category', 'patient_name', 'patient_id', 'announcement_title',
-        'prescription_id', 'prescription_number', 'prescription_version',
+        'prescription_id', 'prescription_number', 'prescription_version', 'safety_warnings',
         'payment_id', 'payment_method', 'payment_amount',
     ];
 

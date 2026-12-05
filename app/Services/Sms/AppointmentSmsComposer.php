@@ -5,6 +5,7 @@ namespace App\Services\Sms;
 use App\Models\Appointment;
 use App\Models\AppointmentNotification;
 use App\Models\WaitlistOffer;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 
@@ -48,6 +49,7 @@ class AppointmentSmsComposer
             AppointmentNotification::TYPE_REMINDER => "myDoc reminder: Your appointment {$reference} with {$doctor} is on {$when}{$at}.",
             AppointmentNotification::TYPE_EXPIRED => "myDoc: Your appointment request {$reference} with {$doctor} on {$when} was not confirmed in time and has expired. You can book another time on myDoc.",
             AppointmentNotification::TYPE_PRESCRIPTION_READY => "myDoc: {$doctor} has issued your prescription for appointment {$reference}. View or print it on myDoc.",
+            AppointmentNotification::TYPE_FOLLOW_UP_REMINDER => "myDoc reminder: {$doctor} asked to see you again on ".$this->followUpDate($notification).'. Book your visit on myDoc.',
         };
     }
 
@@ -63,6 +65,14 @@ class AppointmentSmsComposer
         $until = $offer->expires_at->copy()->setTimezone(config('app.timezone', 'UTC'))->format('g:i A');
 
         return "myDoc: A time with {$doctor} on {$this->when($slot->starts_at)}{$at} is held for you until {$until}. Accept or decline on myDoc.";
+    }
+
+    /**
+     * The follow-up date from the reminder's context, such as "Sat 12 Dec".
+     */
+    private function followUpDate(AppointmentNotification $notification): string
+    {
+        return Carbon::parse((string) ($notification->context['follow_up_on'] ?? 'today'), config('app.timezone', 'UTC'))->format('D j M');
     }
 
     /**

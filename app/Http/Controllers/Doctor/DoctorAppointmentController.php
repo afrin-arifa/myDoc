@@ -216,6 +216,8 @@ class DoctorAppointmentController extends Controller
             && $this->access->canActFor($request->user(), $appointment->slot->doctorProfile, DoctorAccess::PREPARE_PRESCRIPTIONS);
 
         $doctorProfile = $appointment->slot->doctorProfile;
+        $canMarkArrival = $this->access->canActFor($request->user(), $doctorProfile, DoctorAccess::MARK_ARRIVALS);
+        $appointment->loadMissing('arrivedBy:id,name');
         $canViewPayments = $this->access->canActFor($request->user(), $doctorProfile, DoctorAccess::VIEW_PAYMENTS);
         $payments = $canViewPayments
             ? Payment::query()->where('appointment_id', $appointment->id)->whereNotIn('status', [Payment::STATUS_PENDING, Payment::STATUS_CANCELLED])->with('recorder:id,name')->latest()->latest('id')->get()
@@ -225,6 +227,7 @@ class DoctorAppointmentController extends Controller
         return view('doctor.appointments.show', [
             ...compact('appointment', 'canStart', 'canBookFollowUp', 'canWritePrescription', 'currentPrescription', 'draftPrescription', 'preparedDraft', 'canPrepareVisit'),
             'canViewPayments' => $canViewPayments,
+            'canMarkArrival' => $canMarkArrival,
             'payments' => $payments,
             'amountDue' => $amountDue,
             'notPayableReason' => $notPayableReason,
@@ -276,6 +279,22 @@ class DoctorAppointmentController extends Controller
         $service->complete($request->user(), $appointment, $this->contextFor($request, DoctorAccess::COMPLETE_APPOINTMENTS, $appointment));
 
         return back()->with('status', 'Appointment marked as completed.');
+    }
+
+    public function markArrived(Request $request, Appointment $appointment, DoctorAppointmentService $service): RedirectResponse
+    {
+        Gate::authorize('markArrival', $appointment);
+        $appointment = $service->markArrived($request->user(), $appointment, $this->contextFor($request, DoctorAccess::MARK_ARRIVALS, $appointment));
+
+        return back()->with('status', $appointment->patient()->value('name').' is marked as arrived.');
+    }
+
+    public function undoArrived(Request $request, Appointment $appointment, DoctorAppointmentService $service): RedirectResponse
+    {
+        Gate::authorize('markArrival', $appointment);
+        $appointment = $service->undoArrived($request->user(), $appointment, $this->contextFor($request, DoctorAccess::MARK_ARRIVALS, $appointment));
+
+        return back()->with('status', $appointment->patient()->value('name').' is no longer marked as arrived.');
     }
 
     public function rescheduleForm(Request $request, Appointment $appointment): View

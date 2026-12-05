@@ -78,6 +78,11 @@ class AppointmentPolicy
         return $this->actsForAppointmentDoctor($user, $appointment, DoctorAccess::COMPLETE_APPOINTMENTS);
     }
 
+    public function markArrival(User $user, Appointment $appointment): bool
+    {
+        return $this->actsForAppointmentDoctor($user, $appointment, DoctorAccess::MARK_ARRIVALS);
+    }
+
     public function start(User $user, Appointment $appointment): bool
     {
         return $this->actsForAppointmentDoctor($user, $appointment, DoctorAccess::START_APPOINTMENTS);

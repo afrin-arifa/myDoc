@@ -1,7 +1,7 @@
 # Database Schema
 
-MySQL 8, database `mydoc`. Generated from the live schema (53 migration files: 3 Laravel base + 50 app, last:
-`2026_12_05_021006_add_visit_preparation_and_medical_alerts`). Every table has `id BIGINT UNSIGNED` primary
+MySQL 8, database `mydoc`. Generated from the live schema (54 migration files: 3 Laravel base + 51 app, last:
+`2026_12_05_155704_add_doctor_tests_and_patient_arrival`). Every table has `id BIGINT UNSIGNED` primary
 key unless noted. `created_at` / `updated_at` are Laravel timestamps.
 
 **Rules for changing the schema**
@@ -46,6 +46,7 @@ erDiagram
     prescriptions ||--o| prescriptions : "revision_of"
     doctor_profiles ||--o{ prescription_templates : saves
     doctor_profiles ||--o{ doctor_medicines : keeps
+    doctor_profiles ||--o{ doctor_tests : keeps
     appointments ||--o{ payments : "paid by"
     doctor_profiles ||--o{ doctor_announcements : posts
     doctor_announcements ||--o{ doctor_announcement_dismissals : dismissed
@@ -239,6 +240,19 @@ Each doctor's list was filled from the medicines they had already prescribed or 
 Prescriptions keep the medicine name as text, so editing or deleting a list entry never changes them. At most 2000
 per doctor.
 
+### `doctor_tests`
+A doctor's own test (investigation) list, shared with their assistants, offered as tick boxes in the writer.
+
+| Column | Type | Notes |
+|---|---|---|
+| doctor_profile_id | FK (cascade) | **UQ** (doctor_profile_id, name); names are also checked case-insensitively |
+| name | varchar(100) | e.g. `CBC`, `USG of whole abdomen` (no commas or semicolons: they separate tests) |
+| is_common | bool, default 0 | From the specialty starter list (`App\Services\CommonInvestigations`) |
+| created_by | FK → users (set null), NULL | Doctor or assistant who added it |
+
+Existing doctors started with their specialty's common tests plus every test from their final prescriptions. At most
+500 per doctor. Prescriptions keep investigations as text.
+
 ### `payments`
 Consultation fee payments. Every column is set by `PaymentService`.
 
@@ -316,6 +330,8 @@ Indexes: IX (doctor_profile_id, status, starts_at), IX (starts_at, status).
 | booked_at | timestamp, default now | |
 | cancelled_at | timestamp NULL | |
 | cancellation_reason | text NULL | Staff only — never sent to the patient or logged |
+| arrived_at | timestamp NULL | When the front desk marked the patient arrived (today's queue) |
+| arrived_by | FK → users (set null; no constraint on SQLite), NULL | Who marked it |
 | active_slot_id | **generated** bigint NULL, **UQ** | `CASE WHEN status IN ('cancelled','rejected','expired') THEN NULL ELSE appointment_slot_id END` — guarantees one active appointment per slot |
 
 ### `appointment_reschedule_histories`
@@ -328,7 +344,7 @@ Indexes: IX (doctor_profile_id, status, starts_at), IX (starts_at, status).
 | appointment_id | FK (cascade), NULL | |
 | waitlist_offer_id | FK → waitlist_offers (cascade), NULL | Waiting-list offer messages |
 | channel | varchar(8), default `email` | `email` or `sms` |
-| type | varchar(32) | `booked`, `confirmed`, `rejected`, `cancelled`, `staff_cancelled`, `rescheduled`, `expired`, `reminder`, `waitlist_offer`, `prescription_ready` |
+| type | varchar(32) | `booked`, `confirmed`, `rejected`, `cancelled`, `staff_cancelled`, `rescheduled`, `expired`, `reminder`, `waitlist_offer`, `prescription_ready`, `follow_up_reminder` |
 | transition_key | varchar(64) | Makes each transition unique (e.g. includes slot/start time/audience) |
 | recipient_id | FK → users (set null), NULL | |
 | status | varchar(16), default `pending` | `pending`,`sending`,`sent`,`failed`,`skipped`,`exhausted`,`unconfirmed`,`undelivered` |

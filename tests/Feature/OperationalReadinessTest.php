@@ -25,6 +25,7 @@ class OperationalReadinessTest extends TestCase
         'mydoc:requeue-pending-notifications' => ['*/15 * * * *', 30],
         'mydoc:reconcile-google-calendar' => ['0 * * * *', 55],
         'mydoc:process-waitlist' => ['* * * * *', 10],
+        'mydoc:queue-follow-up-reminders' => ['0 * * * *', 55],
     ];
 
     public function test_every_task_runs_on_one_server_without_overlapping_and_its_lock_expires_quickly(): void

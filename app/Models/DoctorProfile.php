@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasUrlKey;
+use App\Services\CommonInvestigations;
 use App\Services\CommonMedicines;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,8 +42,12 @@ class DoctorProfile extends Model
             $profile->slug ??= static::availableSlug((string) User::query()->whereKey($profile->user_id)->value('name'));
         });
 
-        // Every new doctor starts with the common medicines on their list; they can remove them all at once.
-        static::created(fn (DoctorProfile $profile) => CommonMedicines::addTo($profile));
+        // Every new doctor starts with the common medicines and tests on their lists; they can remove them all at once.
+        // Specialties are usually chosen after the profile exists, so "Add the missing common tests" adds those later.
+        static::created(function (DoctorProfile $profile): void {
+            CommonMedicines::addTo($profile);
+            CommonInvestigations::addTo($profile);
+        });
     }
 
     /**
@@ -184,6 +189,11 @@ class DoctorProfile extends Model
     public function medicines(): HasMany
     {
         return $this->hasMany(DoctorMedicine::class);
+    }
+
+    public function tests(): HasMany
+    {
+        return $this->hasMany(DoctorTest::class);
     }
 
     /**

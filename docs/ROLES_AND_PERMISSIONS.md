@@ -47,6 +47,8 @@ IDs in URLs or forms never grant access. Another doctor's record returns 403 (or
 | `record_payments` (counter payments) | ✅ | ✅ |
 | `refund_payments` | ✅ | ❌ |
 | `manage_medicines` (the doctor's medicine list) | ✅ | ✅ |
+| `manage_tests` (the doctor's test list) | ✅ | ✅ |
+| `mark_arrivals` (mark today's patients arrived, undo) | ✅ | ✅ |
 | `prepare_prescriptions` (age, sex, vitals, complaints, allergies, conditions on the draft) | ✅ | ✅ |
 | `edit_doctor_profile` | ✅ | ❌ |
 | `manage_google_calendar` | ✅ | ❌ |

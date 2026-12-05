@@ -25,6 +25,7 @@ class PrescriptionService
         private readonly DoctorWorkspace $workspace,
         private readonly DoctorWorkspaceEventService $events,
         private readonly AppointmentNotificationService $notifications,
+        private readonly MedicineSafety $safety,
     ) {}
 
     /**
@@ -60,6 +61,8 @@ class PrescriptionService
                 ]);
             }
 
+            // A draft an assistant prepared has no author until the doctor first saves it.
+            $prescription->author_id ??= $actor->id;
             $this->fill($prescription, $content);
 
             return $prescription;
@@ -75,8 +78,9 @@ class PrescriptionService
     {
         $doctorProfile = $this->workspace->authorize($actor, $doctorProfile, DoctorAccess::WRITE_PRESCRIPTIONS);
 
-        return DB::transaction(function () use ($prescription, $content, $doctorProfile): Prescription {
+        return DB::transaction(function () use ($actor, $prescription, $content, $doctorProfile): Prescription {
             $locked = $this->lockDraft($doctorProfile, $prescription->id);
+            $locked->author_id ??= $actor->id;
             $this->fill($locked, $content);
 
             return $locked;
@@ -132,16 +136,22 @@ class PrescriptionService
      * Finalise a draft: it gets its number and a copy of the doctor's pad, and can no longer change. A revision
      * replaces the version it corrects.
      */
-    public function finalise(User $actor, Prescription $prescription, ?DoctorProfile $doctorProfile = null): Prescription
+    public function finalise(User $actor, Prescription $prescription, ?DoctorProfile $doctorProfile = null, bool $safetyChecked = false): Prescription
     {
         $doctorProfile = $this->workspace->authorize($actor, $doctorProfile, DoctorAccess::WRITE_PRESCRIPTIONS);
 
-        return DB::transaction(function () use ($actor, $prescription, $doctorProfile): Prescription {
+        return DB::transaction(function () use ($actor, $prescription, $doctorProfile, $safetyChecked): Prescription {
             $appointment = $this->lockAppointment($doctorProfile, (int) $prescription->appointment_id);
             $locked = $this->lockDraft($doctorProfile, $prescription->id);
 
             if (! $locked->items()->exists() && blank($locked->advice)) {
                 throw ValidationException::withMessages(['items' => 'Add at least one medicine or some advice before finalising.']);
+            }
+
+            // Allergy and duplicate warnings stop finalising until the doctor confirms they checked them.
+            $warnings = $this->safety->warnings($doctorProfile, $locked->allergies, $locked->items()->pluck('medicine')->all());
+            if ($warnings !== [] && ! $safetyChecked) {
+                throw ValidationException::withMessages(['safety' => $warnings]);
             }
 
             if ($locked->revision_of_id !== null) {
@@ -162,6 +172,7 @@ class PrescriptionService
                 'prescription_id' => $locked->id,
                 'prescription_number' => $locked->number,
                 'prescription_version' => $locked->version,
+                'safety_warnings' => count($warnings),
             ]);
 
             // Email (and SMS if opted in) to the patient once this commits; never with the prescription's contents.

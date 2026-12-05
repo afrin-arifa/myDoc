@@ -15,11 +15,13 @@ use App\Services\CommonInvestigations;
 use App\Services\DoctorAccess;
 use App\Services\DoctorAppointmentService;
 use App\Services\DoctorWorkspace;
+use App\Services\MedicineSafety;
 use App\Services\PrescriptionService;
 use App\Services\PrescriptionSheet;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -189,7 +191,13 @@ class PrescriptionController extends Controller
             return to_route('doctor.prescriptions.edit', $prescription)->with('status', 'Draft saved.');
         }
 
-        $prescription = $this->prescriptions->finalise($request->user(), $prescription);
+        try {
+            $prescription = $this->prescriptions->finalise($request->user(), $prescription, safetyChecked: $request->boolean('safety_checked'));
+        } catch (ValidationException $exception) {
+            // The draft is saved; show the reason on its own page (going "back" from a new prescription would
+            // pass through the create page, which redirects again and drops the message).
+            return to_route('doctor.prescriptions.edit', $prescription)->withErrors($exception->errors())->withInput();
+        }
 
         if ($request->wantsToFinishVisit()) {
             $appointment = $prescription->appointment()->first();
@@ -232,6 +240,7 @@ class PrescriptionController extends Controller
                 ->limit(self::SUMMARY_LIMIT)
                 ->get(),
             'testSuggestions' => CommonInvestigations::suggestionsFor($profile),
+            'allergyGroups' => MedicineSafety::ALLERGY_GROUPS,
         ];
     }
 

@@ -3,13 +3,15 @@
 namespace App\Services;
 
 use App\Models\DoctorProfile;
+use App\Models\DoctorTest;
 use App\Models\Prescription;
 use Illuminate\Support\Collection;
 
 /**
- * Test (investigation) suggestions for the prescription writer, shown as tick boxes under "Investigations": the tests
- * the doctor orders most often, then common tests for the doctor's specialties. Ticking a box only adds the test name
- * to the free-text investigations field, so the doctor can still type anything.
+ * Common tests (investigations) for each specialty, the starter list added to a doctor's own test list
+ * (DoctorTest, marked is_common), and the tick-box suggestions in the prescription writer: the doctor's most frequent
+ * tests first, then the rest of their list. Ticking a box only adds the test name to the free-text investigations
+ * field, so the doctor can still type anything.
  *
  * Specialties are names an administrator types, so they are matched by keyword ("Cardiology" and "Heart diseases"
  * both match the cardiology list). A doctor with no matching specialty gets the general list. The lists are a
@@ -56,7 +58,7 @@ class CommonInvestigations
     ];
 
     /**
-     * How many of the doctor's own frequent tests are suggested.
+     * How many of the doctor's frequent tests are shown first.
      */
     public const OFTEN_LIMIT = 10;
 
@@ -66,29 +68,65 @@ class CommonInvestigations
     private const HISTORY_LIMIT = 200;
 
     /**
-     * Suggestions for the writer. "often" are the doctor's own most frequent tests; "common" the specialty list
-     * without those, so no test is shown twice.
+     * Suggestions for the writer, all from the doctor's own test list: "often" are the ones the doctor ordered most
+     * in recent final prescriptions; "others" the rest of the list in name order. A test removed from the list is
+     * never suggested, even if it was ordered before.
      *
-     * @return array{often: list<string>, common: list<string>, specialty: ?string}
+     * @return array{often: list<string>, others: list<string>}
      */
     public static function suggestionsFor(DoctorProfile $profile): array
     {
-        $profile->loadMissing('specialties:id,name');
-        $specialtyNames = $profile->specialties->pluck('name')->filter()->values();
+        $tests = $profile->tests()->orderBy('name')->pluck('name');
+        $byKey = $tests->keyBy(fn (string $test): string => mb_strtolower($test));
 
-        $often = self::frequentFor($profile);
-        $taken = collect($often)->map(fn (string $test): string => mb_strtolower($test))->flip();
-
-        $common = self::forSpecialties($specialtyNames->all())
-            ->reject(fn (string $test): bool => $taken->has(mb_strtolower($test)))
-            ->values()
-            ->all();
+        $often = collect(self::frequentFor($profile))
+            ->map(fn (string $test): ?string => $byKey->get(mb_strtolower($test)))
+            ->filter()
+            ->take(self::OFTEN_LIMIT)
+            ->values();
+        $taken = $often->map(fn (string $test): string => mb_strtolower($test))->flip();
 
         return [
-            'often' => $often,
-            'common' => $common,
-            'specialty' => $specialtyNames->isEmpty() ? null : $specialtyNames->implode(', '),
+            'often' => $often->all(),
+            'others' => $tests->reject(fn (string $test): bool => $taken->has(mb_strtolower($test)))->values()->all(),
         ];
+    }
+
+    /**
+     * The common tests for the doctor's current specialties.
+     *
+     * @return Collection<int, string>
+     */
+    public static function forProfile(DoctorProfile $profile): Collection
+    {
+        return self::forSpecialties($profile->specialties()->pluck('name')->filter()->values()->all());
+    }
+
+    /**
+     * Add the common tests for the doctor's specialties that are not on their list yet (ignoring case). Returns how
+     * many were added.
+     */
+    public static function addTo(DoctorProfile $profile): int
+    {
+        $existing = $profile->tests()->pluck('name')->map(fn (string $name): string => mb_strtolower($name))->flip();
+        $now = now();
+
+        $rows = self::forProfile($profile)
+            ->reject(fn (string $name): bool => $existing->has(mb_strtolower($name)))
+            ->map(fn (string $name): array => [
+                'doctor_profile_id' => $profile->id,
+                'name' => $name,
+                'is_common' => true,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->values();
+
+        if ($rows->isNotEmpty()) {
+            DoctorTest::query()->insert($rows->all());
+        }
+
+        return $rows->count();
     }
 
     /**
@@ -143,7 +181,6 @@ class CommonInvestigations
             ->flatMap(fn (?string $text): array => self::split($text))
             ->groupBy(fn (string $test): string => mb_strtolower($test))
             ->sortByDesc(fn (Collection $same): int => $same->count())
-            ->take(self::OFTEN_LIMIT)
             ->map(fn (Collection $same): string => $same->first())
             ->values()
             ->all();
